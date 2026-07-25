@@ -14,7 +14,7 @@
     <link th:href="@{/assets/css/main.css}" rel="stylesheet">
     <style>
         .menu-section {
-            padding: 120px 0 80px 0; /* Header-in altından başlamaq üçün padding-i artırdım */
+            padding: 120px 0 80px 0;
             background-color: #f7f7f7;
         }
         .menu-title {
@@ -39,6 +39,44 @@
             color: #e60000;
             font-weight: bold;
         }
+
+        /* Səbət üçün stillər */
+        .cart-fab {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1050;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #ffb03c;
+            color: #fff;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cart-fab .badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            font-size: 0.7rem;
+        }
+        .cart-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .cart-item-qty-btn {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            line-height: 1;
+        }
     </style>
 </head>
 <body class="index-page">
@@ -59,8 +97,6 @@
                 <div th:each="product : ${products}" class="col-lg-4 col-md-6 mb-4">
                     <div class="card product-card h-100">
 
-                        <!-- photoUrl boş/null olsa sınıq şəkil əvəzinə
-                             ehtiyat (fallback) şəkil göstərilir. -->
                         <img th:src="${#strings.isEmpty(product.photoUrl)} ? @{/assets/img/menu/menu-item-1.png} : @{${product.photoUrl}}"
                              th:alt="${product.name}"
                              class="card-img-top">
@@ -75,6 +111,13 @@
                         <div class="card-footer bg-white border-0 text-center">
 
                             <h5 class="price" th:text="${#numbers.formatDecimal(product.price, 0, 'COMMA', 2, 'POINT')} + ' AZN'">15.00 AZN</h5>
+
+                            <!-- Səbətə əlavə et düyməsi - bunsuz məhsulları sifariş etmək mümkün deyildi -->
+                            <button type="button"
+                                    class="btn btn-warning w-100 mt-2 add-to-cart-btn"
+                                    th:attr="data-id=${product.id},data-name=${product.name},data-price=${product.price}">
+                                <i class="bi bi-cart-plus"></i> Səbətə əlavə et
+                            </button>
 
                         </div>
                     </div>
@@ -92,11 +135,243 @@
 
 <footer th:replace="~{front/fragments/footer :: footer}"></footer>
 
+<!-- Üzən səbət düyməsi -->
+<button type="button" class="cart-fab" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas" aria-controls="cartOffcanvas">
+    <i class="bi bi-cart3"></i>
+    <span id="cartCount" class="badge bg-danger rounded-pill">0</span>
+</button>
+
+<!-- Səbət paneli (offcanvas) -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="cartOffcanvas" aria-labelledby="cartOffcanvasLabel">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title" id="cartOffcanvasLabel">Səbətim</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Bağla"></button>
+    </div>
+    <div class="offcanvas-body">
+
+        <div id="cartEmptyMessage" class="text-muted text-center py-4">
+            Səbətiniz boşdur. Menyudan məhsul əlavə edin.
+        </div>
+
+        <div id="cartItemsList"></div>
+
+        <div id="cartCheckoutSection" class="d-none mt-3">
+            <hr>
+            <div class="d-flex justify-content-between fw-bold mb-3">
+                <span>Ümumi:</span>
+                <span id="cartTotal">0.00 AZN</span>
+            </div>
+
+            <div id="cartFormAlert" class="alert alert-danger d-none" role="alert"></div>
+
+            <form id="checkoutForm">
+                <div class="mb-2">
+                    <label class="form-label">Ad Soyad</label>
+                    <input type="text" id="customerName" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">E-poçt</label>
+                    <input type="email" id="customerEmail" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Telefon</label>
+                    <input type="tel" id="customerPhone" class="form-control" placeholder="+994 XX XXX XX XX" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Ödəniş üsulu</label>
+                    <select id="paymentMethod" class="form-select" required>
+                        <option value="Kart (onlayn)">Kart (onlayn)</option>
+                        <option value="Nağd (çatdırılma zamanı)">Nağd (çatdırılma zamanı)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-success w-100" id="checkoutSubmitBtn">
+                    Sifarişi Təsdiqlə
+                </button>
+            </form>
+        </div>
+
+    </div>
+</div>
+
 <script th:src="@{/assets/vendor/bootstrap/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/assets/vendor/aos/aos.js}"></script>
 <script th:src="@{/assets/vendor/glightbox/js/glightbox.min.js}"></script>
 <script th:src="@{/assets/vendor/swiper/swiper-bundle.min.js}"></script>
 <script th:src="@{/assets/js/main.js}"></script>
+
+<script th:inline="javascript">
+    (function () {
+        const CART_STORAGE_KEY = 'restoranCart';
+
+        function getCart() {
+            try {
+                return JSON.parse(localStorage.getItem(CART_STORAGE_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveCart(cart) {
+            localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+        }
+
+        function addToCart(id, name, price) {
+            const cart = getCart();
+            const existing = cart.find(item => item.productId === id);
+            if (existing) {
+                existing.quantity += 1;
+            } else {
+                cart.push({productId: id, productName: name, price: price, quantity: 1});
+            }
+            saveCart(cart);
+            renderCart();
+        }
+
+        function updateQuantity(id, delta) {
+            let cart = getCart();
+            const item = cart.find(item => item.productId === id);
+            if (!item) return;
+            item.quantity += delta;
+            if (item.quantity <= 0) {
+                cart = cart.filter(item => item.productId !== id);
+            }
+            saveCart(cart);
+            renderCart();
+        }
+
+        function removeFromCart(id) {
+            const cart = getCart().filter(item => item.productId !== id);
+            saveCart(cart);
+            renderCart();
+        }
+
+        function renderCart() {
+            const cart = getCart();
+            const countBadge = document.getElementById('cartCount');
+            const emptyMsg = document.getElementById('cartEmptyMessage');
+            const itemsList = document.getElementById('cartItemsList');
+            const checkoutSection = document.getElementById('cartCheckoutSection');
+            const totalEl = document.getElementById('cartTotal');
+
+            const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            countBadge.textContent = totalCount;
+
+            if (cart.length === 0) {
+                emptyMsg.classList.remove('d-none');
+                itemsList.innerHTML = '';
+                checkoutSection.classList.add('d-none');
+                return;
+            }
+
+            emptyMsg.classList.add('d-none');
+            checkoutSection.classList.remove('d-none');
+
+            let total = 0;
+            itemsList.innerHTML = cart.map(item => {
+                const lineTotal = item.price * item.quantity;
+                total += lineTotal;
+                return `
+                    <div class="cart-item-row">
+                        <div>
+                            <div class="fw-semibold">${item.productName}</div>
+                            <div class="text-muted small">${item.price.toFixed(2)} AZN</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="dec" data-id="${item.productId}">-</button>
+                            <span>${item.quantity}</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="inc" data-id="${item.productId}">+</button>
+                            <button type="button" class="btn btn-link text-danger btn-sm" data-action="remove" data-id="${item.productId}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            totalEl.textContent = total.toFixed(2) + ' AZN';
+        }
+
+        document.addEventListener('click', function (e) {
+            const addBtn = e.target.closest('.add-to-cart-btn');
+            if (addBtn) {
+                const id = parseInt(addBtn.dataset.id, 10);
+                const name = addBtn.dataset.name;
+                const price = parseFloat(addBtn.dataset.price);
+                addToCart(id, name, price);
+                addBtn.innerHTML = '<i class="bi bi-check2"></i> Əlavə edildi';
+                setTimeout(() => {
+                    addBtn.innerHTML = '<i class="bi bi-cart-plus"></i> Səbətə əlavə et';
+                }, 1200);
+                return;
+            }
+
+            const qtyBtn = e.target.closest('.cart-item-qty-btn');
+            if (qtyBtn) {
+                const id = parseInt(qtyBtn.dataset.id, 10);
+                const action = qtyBtn.dataset.action;
+                updateQuantity(id, action === 'inc' ? 1 : -1);
+                return;
+            }
+
+            const removeBtn = e.target.closest('[data-action="remove"]');
+            if (removeBtn) {
+                const id = parseInt(removeBtn.dataset.id, 10);
+                removeFromCart(id);
+            }
+        });
+
+        document.getElementById('checkoutForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const alertBox = document.getElementById('cartFormAlert');
+            alertBox.classList.add('d-none');
+
+            const cart = getCart();
+            if (cart.length === 0) {
+                return;
+            }
+
+            const submitBtn = document.getElementById('checkoutSubmitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Göndərilir...';
+
+            const payload = {
+                customerName: document.getElementById('customerName').value.trim(),
+                customerEmail: document.getElementById('customerEmail').value.trim(),
+                customerPhone: document.getElementById('customerPhone').value.trim(),
+                paymentMethod: document.getElementById('paymentMethod').value,
+                orderItems: cart.map(item => ({
+                    productId: item.productId,
+                    quantity: item.quantity
+                }))
+            };
+
+            fetch('/api/orders', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Sifariş göndərilərkən xəta baş verdi. Məlumatları yoxlayıb yenidən cəhd edin.');
+                    }
+                    return response.json();
+                })
+                .then(() => {
+                    localStorage.removeItem(CART_STORAGE_KEY);
+                    window.location.href = '/api/orders/cart';
+                })
+                .catch(err => {
+                    alertBox.textContent = err.message;
+                    alertBox.classList.remove('d-none');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Sifarişi Təsdiqlə';
+                });
+        });
+
+        renderCart();
+    })();
+</script>
 
 </body>
 </html>

@@ -12,12 +12,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-
-import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.ToString;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -46,7 +42,6 @@ public class Order {
     private String customerPhone;
 
     // Sifarişin ümumi məbləği
-// Pul üçün BigDecimal istifadə olunur
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal totalAmount;
 
@@ -69,15 +64,13 @@ public class Order {
     @Column(unique = true)
     private String transactionId;
 
-    // Sifarişə daxil olan məhsullar
+
     @OneToMany(
             mappedBy = "order",
             cascade = CascadeType.ALL,
             orphanRemoval = true,
             fetch = FetchType.LAZY
     )
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
     private List<OrderItem> orderItems = new ArrayList<>();
 
     // Sifariş bazaya ilk dəfə yazılmadan əvvəl avtomatik işləyir
