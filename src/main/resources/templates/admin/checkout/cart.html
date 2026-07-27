@@ -61,10 +61,20 @@
                         <span class="cart-total" th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'COMMA', 2, 'POINT')} + ' AZN'"></span>
                     </div>
 
-                    <form th:action="@{/api/orders/create-payment}" method="post">
+                    <!-- Nağd ödəniş: heç bir ödəniş provayderinə yönləndirmə lazım deyil, sifariş birbaşa qəbul olunur -->
+                    <div th:if="${order.paymentMethod == 'Nağd (çatdırılma zamanı)'}"
+                         class="alert alert-success text-center mb-0">
+                        <i class="bi bi-check-circle"></i>
+                        Sifarişiniz qəbul edildi! Çatdırılma zamanı nağd ödəniş edəcəksiniz.
+                    </div>
+
+                    <!-- Kart (onlayn): Portmanat ödəniş axınına yönləndirir -->
+                    <form th:unless="${order.paymentMethod == 'Nağd (çatdırılma zamanı)'}"
+                          th:action="@{/api/orders/create-payment}" method="post">
                         <input type="hidden" name="orderId" th:value="${order.id}" />
                         <button type="submit" class="btn btn-success w-100 btn-lg">Ödənişə Keç</button>
                     </form>
+
                 </div>
             </div>
 

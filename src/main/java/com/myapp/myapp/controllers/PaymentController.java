@@ -74,7 +74,7 @@ public class PaymentController {
     private boolean isSignatureValid(String status, String transactionId, String sign) {
         if (secretKey == null || secretKey.isBlank()) {
             log.warn("PORTMANAT_SECRET_KEY təyin olunmayıb - imza yoxlaması ATLANILIR (yalnız kart hazır olana qədər normaldır).");
-            return true;
+            return false;
         }
 
         if (sign == null || sign.isBlank()) {

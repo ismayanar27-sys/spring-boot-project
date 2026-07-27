@@ -97,7 +97,7 @@
                 <div th:each="product : ${products}" class="col-lg-4 col-md-6 mb-4">
                     <div class="card product-card h-100">
 
-                        <img th:src="${#strings.isEmpty(product.photoUrl)} ? @{/assets/img/menu/menu-item-1.png} : @{${product.photoUrl}}"
+                        <img th:src="${#strings.isEmpty(product.photo Url)} ? @{/assets/img/menu/menu-item-1.png} : @{${product.photoUrl}}"
                              th:alt="${product.name}"
                              class="card-img-top">
 
@@ -180,8 +180,8 @@
                 <div class="mb-3">
                     <label class="form-label">Ödəniş üsulu</label>
                     <select id="paymentMethod" class="form-select" required>
-                        <option value="Kart (onlayn)">Kart (onlayn)</option>
-                        <option value="Nağd (çatdırılma zamanı)">Nağd (çatdırılma zamanı)</option>
+                        <option value="Nağd (çatdırılma zamanı)" selected>Nağd (çatdırılma zamanı)</option>
+                        <option value="Kart (onlayn)" disabled>Kart (onlayn) — tezliklə</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-success w-100" id="checkoutSubmitBtn">
@@ -353,7 +353,11 @@
             })
                 .then(response => {
                     if (!response.ok) {
-                        throw new Error('Sifariş göndərilərkən xəta baş verdi. Məlumatları yoxlayıb yenidən cəhd edin.');
+                        return response.json()
+                            .catch(() => ({}))
+                            .then(errBody => {
+                                throw new Error(errBody.message || 'Sifariş göndərilərkən xəta baş verdi. Məlumatları yoxlayıb yenidən cəhd edin.');
+                            });
                     }
                     return response.json();
                 })
