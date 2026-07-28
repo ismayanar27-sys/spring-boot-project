@@ -43,7 +43,7 @@
     <!-- Axtarış Formu -->
     <div class="col-md-6">
       <form th:action="@{/admin/products}" method="get" class="d-flex">
-        <input type="text" name="keyword" th:value="${keyword}" class="form-control me-2" placeholder="Ad, brend və ya qoxuya görə axtar..." style="border-radius: 8px;">
+        <input type="text" name="keyword" th:value="${keyword}" class="form-control me-2" placeholder="Ad və ya kateqoriyaya görə axtar..." style="border-radius: 8px;">
         <button type="submit" class="btn btn-primary" style="border-radius: 8px;">Axtar</button>
       </form>
     </div>
@@ -62,9 +62,7 @@
       <th scope="col">Şəkil</th>
       <th scope="col">Ad</th>
       <th scope="col">Qiymət (AZN)</th>
-      <th scope="col">Brend</th>
-      <th scope="col">Həcm (ml)</th>
-      <th scope="col">Qoxu/Tərkib</th>
+      <th scope="col">Hazırlanma vaxtı</th>
       <th scope="col">Kateqoriya</th>
       <th scope="col">Əməliyyatlar</th>
     </tr>
@@ -75,12 +73,10 @@
       <td>
         <img th:src="${product.photoUrl}" alt="Məhsul şəkli" th:onerror="|this.onerror=null; this.src='https://placehold.co/80x80/cccccc/333333?text=No+Img'|">
       </td>
-      <td th:text="${product.name}">Parfüm Adı</td>
+      <td th:text="${product.name}">Məhsul Adı</td>
       <td th:text="${#numbers.formatDecimal(product.price, 0, 'COMMA', 2, 'POINT')}">150.00</td>
-      <td th:text="${product.brand}">Dior</td>
-      <td th:text="${product.volume}">100</td>
-      <td th:text="${product.scent}">Gül/Oud</td>
-      <td th:text="${product.category}">Unisex</td>
+      <td th:text="${product.preparationTime}">15</td>
+      <td th:text="${product.category}">Əsas Yeməklər</td>
       <td class="action-buttons">
         <a th:href="@{/admin/products/edit/{id}(id=${product.id})}" class="btn btn-sm btn-warning">Düzəliş Et</a>
         <form th:action="@{/admin/products/delete/{id}(id=${product.id})}" method="post" style="display:inline;">
@@ -93,7 +89,7 @@
     </tr>
     <!-- Məhsul yoxdursa boş sətir göstər -->
     <tr th:if="${products.empty}">
-      <td colspan="9" class="text-center p-4">
+      <td colspan="7" class="text-center p-4">
         Axtarışınıza uyğun məhsul tapılmadı. Zəhmət olmasa axtarış sözünü dəyişdirin və ya <a th:href="@{/admin/products}" class="alert-link">bütün məhsullara</a> baxın.
       </td>
     </tr>

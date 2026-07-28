@@ -12,7 +12,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
 import java.util.List;
 
 @Controller
@@ -160,6 +159,12 @@ public class ProductController {
                         "productUpdateDto",
                         productUpdateDto
                 );
+            }
+
+            // ProductUpdateDto-da photoUrl yoxdur (qəsdən çıxarılıb), ona görə
+            // mövcud şəkli göstərmək üçün ayrıca ProductDto əlavə edirik
+            if (!model.containsAttribute("product")) {
+                model.addAttribute("product", productService.getProductsId(id));
             }
 
             return "admin/products/edit-product";

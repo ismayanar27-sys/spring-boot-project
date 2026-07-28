@@ -45,9 +45,6 @@
             <!-- ID sahəsi -->
             <input type="hidden" th:field="*{id}">
 
-            <!-- Köhnə Şəkil URL-ini saxlayır. Validation səhvi baş verdikdə bu məlumat DTO-da qalmalıdır. -->
-            <input type="hidden" th:field="*{photoUrl}">
-
             <!-- 1. Ad (Name) -->
             <div class="mb-3">
                 <label for="name" class="form-label">Ad:</label>
@@ -73,12 +70,12 @@
             </div>
 
             <div class="row">
-                <!-- 4. Brend -->
+                <!-- 4. Hazırlanma vaxtı -->
                 <div class="col-md-6 mb-3">
-                    <label for="brand" class="form-label">Brend:</label>
-                    <input type="text" id="brand" th:field="*{brand}" class="form-control" th:classappend="${#fields.hasErrors('brand')} ? 'is-invalid' : ''" required>
+                    <label for="preparationTime" class="form-label">Hazırlanma vaxtı (dəqiqə):</label>
+                    <input type="number" id="preparationTime" th:field="*{preparationTime}" class="form-control" th:classappend="${#fields.hasErrors('preparationTime')} ? 'is-invalid' : ''" min="1" required>
                     <!-- Validasiya Xətası Göstəricisi -->
-                    <div class="invalid-feedback" th:if="${#fields.hasErrors('brand')}" th:errors="*{brand}">Brend xətası</div>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('preparationTime')}" th:errors="*{preparationTime}">Hazırlanma vaxtı xətası</div>
                 </div>
 
                 <!-- 5. Kateqoriya -->
@@ -86,39 +83,23 @@
                     <label for="category" class="form-label">Kateqoriya:</label>
                     <select id="category" th:field="*{category}" class="form-select" th:classappend="${#fields.hasErrors('category')} ? 'is-invalid' : ''" required>
                         <option value="">Kateqoriya Seçin</option>
-                        <option value="Unisex" th:selected="*{category} == 'Unisex'">Unisex</option>
-                        <option value="Kişi" th:selected="*{category} == 'Kişi'">Kişi</option>
-                        <option value="Qadın" th:selected="*{category} == 'Qadın'">Qadın</option>
+                        <option value="Başlanğıclar" th:selected="*{category} == 'Başlanğıclar'">Başlanğıclar</option>
+                        <option value="Əsas Yeməklər" th:selected="*{category} == 'Əsas Yeməklər'">Əsas Yeməklər</option>
+                        <option value="Salatlar" th:selected="*{category} == 'Salatlar'">Salatlar</option>
+                        <option value="Desertlər" th:selected="*{category} == 'Desertlər'">Desertlər</option>
+                        <option value="İçkilər" th:selected="*{category} == 'İçkilər'">İçkilər</option>
                     </select>
                     <!-- Validasiya Xətası Göstəricisi -->
                     <div class="invalid-feedback" th:if="${#fields.hasErrors('category')}" th:errors="*{category}">Kateqoriya xətası</div>
                 </div>
             </div>
 
-            <div class="row">
-                <!-- 6. Həcm (Volume) -->
-                <div class="col-md-6 mb-3">
-                    <label for="volume" class="form-label">Həcm (ml):</label>
-                    <input type="number" id="volume" th:field="*{volume}" class="form-control" th:classappend="${#fields.hasErrors('volume')} ? 'is-invalid' : ''" required>
-                    <!-- Validasiya Xətası Göstəricisi -->
-                    <div class="invalid-feedback" th:if="${#fields.hasErrors('volume')}" th:errors="*{volume}">Həcm xətası</div>
-                </div>
-
-                <!-- 7. Qoxu/Tərkib (Scent) -->
-                <div class="col-md-6 mb-3">
-                    <label for="scent" class="form-label">Qoxu/Tərkib:</label>
-                    <input type="text" id="scent" th:field="*{scent}" class="form-control" th:classappend="${#fields.hasErrors('scent')} ? 'is-invalid' : ''" required>
-                    <!-- Validasiya Xətası Göstəricisi -->
-                    <div class="invalid-feedback" th:if="${#fields.hasErrors('scent')}" th:errors="*{scent}">Qoxu xətası</div>
-                </div>
-            </div>
-
             <hr>
 
-            <!-- 8. Mövcud Şəkil -->
+            <!-- 8. Mövcud Şəkil (DTO-da photoUrl yoxdur, ayrıca ötürülən "product" atributundan götürülür) -->
             <div class="mb-3">
                 <label class="form-label text-center w-100">Mövcud Şəkil:</label>
-                <img th:src="*{photoUrl}" alt="Mövcud şəkil" class="img-preview">
+                <img th:src="${product.photoUrl}" alt="Mövcud şəkil" class="img-preview">
             </div>
 
             <!-- 9. Yeni Şəkil Yüklə -->
