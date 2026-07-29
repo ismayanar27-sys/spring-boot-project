@@ -99,7 +99,46 @@ public class ReservationServiceImpl implements ReservationService {
         // Rezervasiya bazaya yazıldıqdan sonra adminə bildiriş göndəririk
         sendAdminNotification(savedReservation);
 
+        // Müştəriyə də təsdiq e-poçtu göndəririk
+        sendCustomerConfirmation(savedReservation);
+
         return true;
+    }
+
+    private void sendCustomerConfirmation(Reservation reservation) {
+
+        try {
+
+            final String subject = "Rezervasiyanız qəbul edildi!";
+
+            final String body = String.format(
+                    "Hörmətli %s,<br><br>" +
+                            "Rezervasiyanız uğurla qəbul edildi. Məlumatlarınız:<br><br>" +
+                            "<b>Tarix:</b> %s<br>" +
+                            "<b>Saat:</b> %s<br>" +
+                            "<b>Nəfər sayı:</b> %s<br><br>" +
+                            "Sizi gözləyirik!",
+
+                    reservation.getName(),
+                    reservation.getReservationDate(),
+                    reservation.getReservationTime(),
+                    reservation.getPeople()
+            );
+
+            emailService.sendEmail(
+                    reservation.getEmail(),
+                    subject,
+                    body
+            );
+
+        } catch (Exception e) {
+
+            // E-poçt göndərilməsə belə, rezervasiya bazada qalır
+            log.error(
+                    "Müştəriyə rezervasiya təsdiq e-poçtu göndərilərkən xəta baş verdi",
+                    e
+            );
+        }
     }
 
     private void sendAdminNotification(Reservation reservation) {

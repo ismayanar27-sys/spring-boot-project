@@ -14,6 +14,7 @@ import com.myapp.myapp.services.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Value; // ƏLAVƏ OLUNUB: admin e-poçtu üçün
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -28,6 +29,9 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final ModelMapper modelMapper;
     private final EmailService emailService;
+
+    @Value("${admin.email.recipient:ismayanar27@gmail.com}")
+    private String adminEmailRecipient;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -60,10 +64,8 @@ public class OrderServiceImpl implements OrderService {
 
     /**
      * String status dəyərini OrderStatus enum-una çevirir.
-     *
      * Həm Azərbaycanca label qəbul edir:
      * "Hazırlanır"
-     *
      * Həm də enum adı qəbul edir:
      * "PENDING"
      */
@@ -164,14 +166,16 @@ public class OrderServiceImpl implements OrderService {
 
         sendOrderConfirmationEmail(savedOrder);
 
+        // admin bildiriş alır
+        sendAdminOrderNotification(savedOrder);
+
         return mapToDto(savedOrder);
     }
 
     /**
-     * Sifariş təsdiqi ilə bağlı e-poçt göndərir.
-     *
-     * E-poçt göndərilməsə belə,
-     * sifarişin yaradılması ləğv edilmir.
+     * Sifariş təsdiqi ilə bağlı e-poçt göndərir
+     * E-poçt göndərilməsə belə
+     * sifarişin yaradılması ləğv edilmir
      */
     private void sendOrderConfirmationEmail(Order order) {
 
@@ -200,6 +204,62 @@ public class OrderServiceImpl implements OrderService {
             log.error(
                     "Sifariş təsdiqi e-poçtu göndərilərkən xəta baş verdi. "
                             + "Sifariş ID: {}",
+                    order.getId(),
+                    e
+            );
+        }
+    }
+
+    /**
+     * Yeni sifariş yarananda admin-ə bildiriş e-poçtu göndərir
+     * Bu, yuxarıdakı sendOrderConfirmationEmail-dən FƏRQLİDİR — o, müştəriyə
+     * göndərir, bu isə admin.email.recipient-ə göndərir (ReservationServiceImpl-dəki
+     * eyni məntiq və eyni konfiqurasiya açarı istifadə olunur)
+     * E-poçt göndərilməsə belə, sifarişin yaradılması ləğv edilmir
+     */
+    private void sendAdminOrderNotification(Order order) {
+
+        try {
+
+            StringBuilder itemsHtml = new StringBuilder();
+            for (OrderItem item : order.getOrderItems()) {
+                itemsHtml.append(String.format(
+                        "%s x %d (%s AZN)<br>",
+                        item.getProductName(),
+                        item.getQuantity(),
+                        item.getPrice()
+                ));
+            }
+
+            final String subject = "Yeni sifariş: #" + order.getId();
+
+            final String body = String.format(
+                    "<b>Müştəri:</b> %s<br>" +
+                            "<b>Telefon:</b> %s<br>" +
+                            "<b>E-poçt:</b> %s<br>" +
+                            "<b>Ödəniş üsulu:</b> %s<br>" +
+                            "<b>Ümumi məbləğ:</b> %s AZN<br><br>" +
+                            "<h3>Məhsullar:</h3>%s",
+
+                    order.getCustomerName(),
+                    order.getCustomerPhone(),
+                    order.getCustomerEmail(),
+                    order.getPaymentMethod(),
+                    order.getTotalAmount(),
+                    itemsHtml
+            );
+
+            emailService.sendEmail(
+                    adminEmailRecipient,
+                    subject,
+                    body
+            );
+
+        } catch (Exception e) {
+
+            // E-poçt göndərilməsə belə, sifariş bazada qalır
+            log.error(
+                    "Adminə yeni sifariş e-poçtu göndərilərkən xəta baş verdi. Sifariş ID: {}",
                     order.getId(),
                     e
             );
@@ -244,10 +304,9 @@ public class OrderServiceImpl implements OrderService {
         return mapToDto(savedOrder);
     }
 
-    /**transactionId-yə görə sifariş tapılır, nəticəyə uyğun status
+    /** transactionId-yə görə sifariş tapılır, nəticəyə uyğun status
      * yenilənir. Callback ikinci dəfə gəlsə (provayderlər bəzən eyni
-     * callback-i təkrar göndərir), status artıq PAID-dirsə təkrar dəyişmirik -
-     * bu, "idempotency" təmin edir.
+     * callback-i təkrar göndərir), status artıq PAID-dirsə təkrar dəyişmirik bu, "idempotency" təmin edir
      */
     @Override
     @Transactional
