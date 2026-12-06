@@ -171,40 +171,41 @@
             }
 
             $.ajax({
-                type: 'POST',
-                url: '/contact', // ✅ Controller-ə uyğun gələn düzgün ünvan
-                contentType: 'application/json',
-                headers: headers,
-                data: JSON.stringify(formData),
-                success: function(response) {
-                    // Cavab SUCCESS və ya ERROR ilə başlamalıdır (Controller-in gözlədiyi format)
-                    if (response && response.startsWith("SUCCESS")) {
-                        showAlert(response.replace("SUCCESS:", ""), 'success');
-                        form[0].reset();
-                        // Uğurlu göndərişdən sonra sahələrin valid vəziyyətini təmizlə
-                        form.find('.form-control').removeClass('is-valid is-invalid');
-                    } else if (response && response.startsWith("ERROR")) {
-                        showAlert(response.replace("ERROR:", ""), 'error');
-                    } else {
-                        showAlert('Naməlum cavab alındı.', 'error');
-                    }
-                    submitBtn.prop('disabled', false).text('Mesajı Göndər');
-                },
-                error: function(xhr) {
-                    let message = 'Server xətası baş verdi. Zəhmət olmasa yenidən cəhd edin.';
-                    // Əgər 403 Forbidden xətası (CSRF səhvi) gələrsə xəbərdarlıq verilir
-                    if (xhr.status === 403) {
-                         message = 'Təhlükəsizlik xətası (403): Sorğu bloka düşdü. Zəhmət olmasa səhifəni yeniləyin və yenidən cəhd edin.';
-                    } else if (xhr.responseText) {
-                        // Əgər Controller tərəfindən server-side validation xətası gələrsə
-                        message = xhr.responseText.includes("ERROR:") ? xhr.responseText.replace("ERROR:", "") : message;
-                    }
-                    showAlert(message, 'error');
-                    submitBtn.prop('disabled', false).text('Mesajı Göndər');
-                }
-            });
-        });
-
+        type: 'POST',
+        url: '/contact', // ✅ Controller-ə uyğun gələn düzgün ünvan
+        // DÜZƏLDİLDİ: server form-urlencoded gözləyir (əvvəl: 'application/json')
+        contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+        headers: headers,
+        // DÜZƏLDİLDİ: JSON.stringify(formData) silindi, jQuery obyekti özü form formatına çevirir
+        data: formData,
+        success: function(response) {
+            // Cavab SUCCESS və ya ERROR ilə başlamalıdır (Controller-in gözlədiyi format)
+            if (response && response.startsWith("SUCCESS")) {
+                showAlert(response.replace("SUCCESS:", ""), 'success');
+                form[0].reset();
+                // Uğurlu göndərişdən sonra sahələrin valid vəziyyətini təmizlə
+                form.find('.form-control').removeClass('is-valid is-invalid');
+            } else if (response && response.startsWith("ERROR")) {
+                showAlert(response.replace("ERROR:", ""), 'error');
+            } else {
+                showAlert('Naməlum cavab alındı.', 'error');
+            }
+            submitBtn.prop('disabled', false).text('Mesajı Göndər');
+        },
+        error: function(xhr) {
+            let message = 'Server xətası baş verdi. Zəhmət olmasa yenidən cəhd edin.';
+            // Əgər 403 Forbidden xətası (CSRF səhvi) gələrsə xəbərdarlıq verilir
+            if (xhr.status === 403) {
+                 message = 'Təhlükəsizlik xətası (403): Sorğu bloka düşdü. Zəhmət olmasa səhifəni yeniləyin və yenidən cəhd edin.';
+            } else if (xhr.responseText) {
+                // Əgər Controller tərəfindən server-side validation xətası gələrsə
+                message = xhr.responseText.includes("ERROR:") ? xhr.responseText.replace("ERROR:", "") : message;
+            }
+            showAlert(message, 'error');
+            submitBtn.prop('disabled', false).text('Mesajı Göndər');
+        }
+    });
+});
         // İstifadəçi daxil edərkən sahələri validasiya etmək
         $('#name, #email, #subject, #message').on('blur keyup change', function() {
             if (this.id === 'name') validateField('name', 'nameError', (v) => v.length > 2);

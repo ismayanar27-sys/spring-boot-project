@@ -97,7 +97,7 @@
                 <div th:each="product : ${products}" class="col-lg-4 col-md-6 mb-4">
                     <div class="card product-card h-100">
 
-                        <img th:src="${#strings.isEmpty(product.photo Url)} ? @{/assets/img/menu/menu-item-1.png} : @{${product.photoUrl}}"
+                        <img th:src="${#strings.isEmpty(product.photoUrl)} ? @{/assets/img/menu/menu-item-1.png} : @{${product.photoUrl}}"
                              th:alt="${product.name}"
                              class="card-img-top">
 
