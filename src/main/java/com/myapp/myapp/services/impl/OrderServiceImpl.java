@@ -14,7 +14,7 @@ import com.myapp.myapp.services.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Value; // ƏLAVƏ OLUNUB: admin e-poçtu üçün
+import org.springframework.beans.factory.annotation.Value; // admin e-poçtu üçün
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;

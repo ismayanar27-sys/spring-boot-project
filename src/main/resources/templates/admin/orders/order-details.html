@@ -22,6 +22,9 @@
   <div class="card p-4">
     <h1 class="mb-4">Sifariş Detalları</h1>
 
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
     <div class="row">
       <div class="col-md-6">
         <h4>Sifariş Məlumatı</h4>
@@ -49,9 +52,10 @@
 
       <div class="input-group">
         <select class="form-select" name="status">
-          <option th:value="'Hazırlanır'" th:selected="${order.status == 'Hazırlanır'}">Hazırlanır</option>
-          <option th:value="'Göndərildi'" th:selected="${order.status == 'Göndərildi'}">Göndərildi</option>
-          <option th:value="'Ləğv edildi'" th:selected="${order.status == 'Ləğv edildi'}">Ləğv edildi</option>
+          <option th:each="s : ${statuses}"
+                  th:value="${s.label}"
+                  th:text="${s.label}"
+                  th:selected="${order.status == s.label}"></option>
         </select>
         <button type="submit" class="btn btn-primary">Yenilə</button>
       </div>

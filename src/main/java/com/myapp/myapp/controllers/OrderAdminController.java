@@ -1,6 +1,7 @@
 package com.myapp.myapp.controllers;
 
 import com.myapp.myapp.dtos.OrderDto;
+import com.myapp.myapp.models.OrderStatus; // status siyahısı üçün
 import com.myapp.myapp.services.OrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -49,6 +50,9 @@ public class OrderAdminController {
             OrderDto order = orderService.getOrderById(id);
 
             model.addAttribute("order", order);
+
+            // ƏLAVƏ EDİLDİ: dropdown bütün statusları (PAID və FAILED daxil) enum-dan alır
+            model.addAttribute("statuses", OrderStatus.values());
 
             return "admin/orders/order-details";
 

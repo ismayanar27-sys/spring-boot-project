@@ -2,6 +2,7 @@ package com.myapp.myapp.controllers;
 
 import com.myapp.myapp.dtos.OrderCreateDto;
 import com.myapp.myapp.dtos.OrderDto;
+import com.myapp.myapp.models.OrderStatus; // ƏLAVƏ EDİLDİ: status yoxlaması üçün
 import com.myapp.myapp.services.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpSession;
@@ -84,7 +85,15 @@ public class OrderController {
     }
 
     @PostMapping("/create-payment")
-    public String createPayment(@RequestParam("orderId") Long orderId) {
+    // DÜZƏLDİLDİ: HttpSession parametri əlavə olundu
+    public String createPayment(@RequestParam("orderId") Long orderId, HttpSession session) {
+
+        // ƏLAVƏ EDİLDİ: yalnız öz sessiyasındakı sifariş üçün ödəniş başlada bilər
+        Long sessionOrderId = (Long) session.getAttribute(CART_SESSION_KEY);
+        if (sessionOrderId == null || !sessionOrderId.equals(orderId)) {
+            log.warn("Başqa sessiyanın sifarişi üçün ödəniş cəhdi. orderId={}", orderId);
+            return "redirect:/api/orders/cart";
+        }
 
         OrderDto order;
         try {
@@ -93,6 +102,13 @@ public class OrderController {
 
             log.warn("Ödəniş üçün sifariş tapılmadı. orderId={}", orderId);
 
+            return "redirect:/api/orders/cart";
+        }
+
+        // ƏLAVƏ EDİLDİ: yalnız gözləyən (PENDING) və ya uğursuz (FAILED) sifariş ödənişə keçə bilər
+        if (!OrderStatus.PENDING.getLabel().equals(order.getStatus())
+                && !OrderStatus.FAILED.getLabel().equals(order.getStatus())) {
+            log.warn("Ödəniş üçün uyğun olmayan status. orderId={}, status={}", orderId, order.getStatus());
             return "redirect:/api/orders/cart";
         }
 
