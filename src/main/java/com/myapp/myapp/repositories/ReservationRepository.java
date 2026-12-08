@@ -3,6 +3,9 @@ package com.myapp.myapp.repositories;
 import com.myapp.myapp.models.Reservation;
 import com.myapp.myapp.models.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+// ƏLAVƏ EDİLDİ: native sorğu üçün lazım olan import-lar
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -33,4 +36,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     //(Statistics üçün): statusa görə rezervasiya sayını birbaşa bazada hesablayır.
     long countByStatus(ReservationStatus status);
+
+    // PostgreSQL advisory lock çağıran native sorğu.
+    // Kilid transaction bitəndə (commit/rollback) avtomatik açılır.
+    // Qaytarma tipi Integer-dir, çünki pg_advisory_xact_lock "void" qaytarır
+    // və JPA void nəticəni oxuya bilmir; ona görə sabit "1" seçilir.
+    // Yalnız @Transactional metod daxilində çağırılmalıdır (saveReservation və
+    // updateReservationStatus belədir).
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) t", nativeQuery = true)
+    Integer lockSlot(@Param("key") long key);
 }

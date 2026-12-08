@@ -17,6 +17,9 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value; // admin e-poçtu üçün
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.util.HtmlUtils;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -30,7 +33,10 @@ public class OrderServiceImpl implements OrderService {
     private final ModelMapper modelMapper;
     private final EmailService emailService;
 
-    @Value("${admin.email.recipient:ismayanar27@gmail.com}")
+    // SİLİNDİ: @Value("${admin.email.recipient:ismayanar27@gmail.com}")
+    // SƏBƏB (S-06): şəxsi e-poçt kodda default olaraq qalmamalıdır.
+    // ADMIN_EMAIL təyin olunmayıbsa tətbiq başlayanda xəta verəcək.
+    @Value("${admin.email.recipient}")
     private String adminEmailRecipient;
 
     public OrderServiceImpl(
@@ -92,10 +98,31 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    // (S-01): istifadəçi mətnini HTML-ə təhlükəsiz çevirir
+    private String esc(Object value) {
+        return value == null ? "" : HtmlUtils.htmlEscape(String.valueOf(value));
+    }
+
+    // (E-01): commit-dən sonra işlət; aktiv transaction yoxdursa dərhal işlət
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<OrderDto> getAllOrders() {
-        return orderRepository.findAll()
+        //  (E-06): N+1 olmadan, ən yeni sifariş yuxarıda.
+        // (OrderRepository-də findAllByOrderByOrderDateDesc() metodu lazımdır)
+        return orderRepository.findAllByOrderByOrderDateDesc()
                 .stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
@@ -143,7 +170,7 @@ public class OrderServiceImpl implements OrderService {
 
             orderItem.setProduct(product);
 
-            // Sifariş zamanı məhsulun adını snapshot kimi saxlayırıq
+            // Sifariş zamanı məhsulun adını snapshot kimi saxlayır
             orderItem.setProductName(product.getName());
 
             orderItem.setQuantity(itemDto.getQuantity());
@@ -164,10 +191,11 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        sendOrderConfirmationEmail(savedOrder);
-
-        // admin bildiriş alır
-        sendAdminOrderNotification(savedOrder);
+        runAfterCommit(() -> {
+            sendOrderConfirmationEmail(savedOrder);
+            // admin bildiriş alır
+            sendAdminOrderNotification(savedOrder);
+        });
 
         return mapToDto(savedOrder);
     }
@@ -182,14 +210,15 @@ public class OrderServiceImpl implements OrderService {
         try {
             String subject = "Sifariş təsdiqi! #" + order.getId();
 
+            // DÜZƏLDİLDİ (S-01): müştəri adı escape olunur
             String body = String.format(
                     "Hörmətli %s,<br><br>"
                             + "Sifarişiniz (%s AZN) uğurla qəbul edildi. "
                             + "Tezliklə sizinlə əlaqə saxlayacağıq.<br><br>"
                             + "Sifariş ID: %d",
 
-                    order.getCustomerName(),
-                    order.getTotalAmount(),
+                    esc(order.getCustomerName()),
+                    esc(order.getTotalAmount()),
                     order.getId()
             );
 
@@ -223,16 +252,19 @@ public class OrderServiceImpl implements OrderService {
 
             StringBuilder itemsHtml = new StringBuilder();
             for (OrderItem item : order.getOrderItems()) {
+                // (S-01): məhsul adı escape olunur
                 itemsHtml.append(String.format(
                         "%s x %d (%s AZN)<br>",
-                        item.getProductName(),
+                        esc(item.getProductName()),
                         item.getQuantity(),
-                        item.getPrice()
+                        esc(item.getPrice())
                 ));
             }
 
             final String subject = "Yeni sifariş: #" + order.getId();
 
+            // (S-01): müştəridən gələn bütün dəyərlər escape olunur
+            // (itemsHtml artıq escape olunmuş hissələrdən yığılıb, ona görə yenidən escape olunmur)
             final String body = String.format(
                     "<b>Müştəri:</b> %s<br>" +
                             "<b>Telefon:</b> %s<br>" +
@@ -241,11 +273,11 @@ public class OrderServiceImpl implements OrderService {
                             "<b>Ümumi məbləğ:</b> %s AZN<br><br>" +
                             "<h3>Məhsullar:</h3>%s",
 
-                    order.getCustomerName(),
-                    order.getCustomerPhone(),
-                    order.getCustomerEmail(),
-                    order.getPaymentMethod(),
-                    order.getTotalAmount(),
+                    esc(order.getCustomerName()),
+                    esc(order.getCustomerPhone()),
+                    esc(order.getCustomerEmail()),
+                    esc(order.getPaymentMethod()),
+                    esc(order.getTotalAmount()),
                     itemsHtml
             );
 
@@ -323,6 +355,19 @@ public class OrderServiceImpl implements OrderService {
             log.info(
                     "Callback təkrar gəldi, sifariş artıq PAID statusundadır. Sifariş ID={}",
                     order.getId()
+            );
+            return mapToDto(order);
+        }
+
+        // (S-03): callback yalnız PENDING və ya FAILED sifarişin statusunu dəyişə bilər.
+        // Əvvəl: gecikmiş/təkrar callback DELIVERED və ya CANCELLED sifarişi
+        // yenidən PAID/FAILED edə bilərdi və gəlir hesabatı pozulurdu.
+        if (order.getStatus() != OrderStatus.PENDING
+                && order.getStatus() != OrderStatus.FAILED) {
+            log.warn(
+                    "Callback ignor edildi, status dəyişdirilə bilməz. Sifariş ID={}, cari status={}",
+                    order.getId(),
+                    order.getStatus()
             );
             return mapToDto(order);
         }

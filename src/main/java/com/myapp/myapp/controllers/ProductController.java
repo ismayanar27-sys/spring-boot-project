@@ -115,10 +115,20 @@ public class ProductController {
             return "admin/products/add-product";
         }
 
-        boolean success = productService.createProducts(
-                productCreateDto,
-                productCreateDto.getImage()
-        );
+        // SİLİNDİ: boolean success = productService.createProducts(productCreateDto, productCreateDto.getImage());
+        // DÜZƏLDİLDİ (S-07): servis şəkil yoxlamasında IllegalArgumentException atır.
+        // Onu tutub formada konkret mesaj göstəririk (əvvəl "ad mövcuddur və ya daxili xəta" yazılırdı).
+        boolean success;
+        try {
+            success = productService.createProducts(
+                    productCreateDto,
+                    productCreateDto.getImage()
+            );
+        } catch (IllegalArgumentException e) {
+            log.warn("Məhsul şəkli yoxlamadan keçmədi: {}", e.getMessage());
+            bindingResult.reject("image.invalid", e.getMessage());
+            return "admin/products/add-product";
+        }
 
         if (success) {
             log.info(
@@ -225,11 +235,20 @@ public class ProductController {
             return "redirect:/admin/products/edit/" + id;
         }
 
-        boolean success = productService.updateProducts(
-                productUpdateDto,
-                id,
-                image
-        );
+        // SİLİNDİ: boolean success = productService.updateProducts(productUpdateDto, id, image);
+        // DÜZƏLDİLDİ (S-07): yanlış şəkil seçiləndə edit səhifəsinə konkret mesajla qayıdır.
+        boolean success;
+        try {
+            success = productService.updateProducts(
+                    productUpdateDto,
+                    id,
+                    image
+            );
+        } catch (IllegalArgumentException e) {
+            log.warn("Məhsul şəkli yoxlamadan keçmədi. ID={}, səbəb={}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            return "redirect:/admin/products/edit/" + id;
+        }
 
         if (success) {
 
@@ -263,7 +282,17 @@ public class ProductController {
 
         log.info("Məhsul silinir. ID={}", id);
 
-        boolean success = productService.deleteProducts(id);
+        // SİLİNDİ: boolean success = productService.deleteProducts(id);
+        // DÜZƏLDİLDİ (F-01): sifarişlərdə istifadə olunan məhsul silinəndə
+        // servis IllegalStateException atır, aydın mesaj göstəririk (əvvəl 500 verirdi).
+        boolean success;
+        try {
+            success = productService.deleteProducts(id);
+        } catch (IllegalStateException e) {
+            log.warn("Məhsul silinə bilmədi. ID={}, səbəb={}", id, e.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            return "redirect:/admin/products";
+        }
 
         if (success) {
 
