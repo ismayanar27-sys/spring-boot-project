@@ -48,7 +48,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getUsername())
                 .password(user.getPassword())
-                .roles(user.getRole()) // Bazadan gələn rol: məsələn "ADMIN"
+                .roles(user.getRole().replaceFirst("^ROLE_", ""))
                 .build();
     }
 }

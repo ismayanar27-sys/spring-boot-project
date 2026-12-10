@@ -61,16 +61,39 @@
                         <span class="cart-total" th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'COMMA', 2, 'POINT')} + ' AZN'"></span>
                     </div>
 
+                    <!-- ləğv edilmiş sifariş üçün mesaj (əvvəl "qəbul edildi" yazılırdı) -->
+                    <div th:if="${order.status == 'Ləğv edildi'}"
+                         class="alert alert-secondary text-center mb-0">
+                        <i class="bi bi-x-circle"></i>
+                        Bu sifariş ləğv edilib.
+                    </div>
+
                     <!-- Nağd ödəniş: heç bir ödəniş provayderinə yönləndirmə lazım deyil, sifariş birbaşa qəbul olunur -->
-                    <div th:if="${order.paymentMethod == 'Nağd (çatdırılma zamanı)'}"
+                    <div th:if="${order.paymentMethod == 'Nağd (çatdırılma zamanı)' and order.status != 'Ləğv edildi'}"
                          class="alert alert-success text-center mb-0">
                         <i class="bi bi-check-circle"></i>
                         Sifarişiniz qəbul edildi! Çatdırılma zamanı nağd ödəniş edəcəksiniz.
                     </div>
 
+                    <!--kart ilə ödənilmiş sifariş üçün mesaj -->
+                    <div th:if="${order.paymentMethod == 'Kart (onlayn)' and (order.status == 'Ödənildi' or order.status == 'Göndərildi')}"
+                         class="alert alert-success text-center mb-0">
+                        <i class="bi bi-check-circle"></i>
+                        Ödənişiniz qəbul edilib. Təşəkkür edirik!
+                    </div>
+
+                    <!-- uğursuz ödənişdən sonra təkrar cəhd xəbərdarlığı -->
+                    <div th:if="${order.paymentMethod == 'Kart (onlayn)' and order.status == 'Uğursuz'}"
+                         class="alert alert-warning text-center">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Əvvəlki ödəniş cəhdi uğursuz oldu. Yenidən cəhd edə bilərsiniz.
+                    </div>
+
                     <!-- Kart (onlayn): Portmanat ödəniş axınına yönləndirir -->
-                    <form th:unless="${order.paymentMethod == 'Nağd (çatdırılma zamanı)'}"
+                    <form th:if="${order.paymentMethod == 'Kart (onlayn)' and (order.status == 'Hazırlanır' or order.status == 'Uğursuz')}"
                           th:action="@{/api/orders/create-payment}" method="post">
+                        <!-- CSRF token (create-payment artıq CSRF istisnasında deyil, bunsuz 403 verər) -->
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                         <input type="hidden" name="orderId" th:value="${order.id}" />
                         <button type="submit" class="btn btn-success w-100 btn-lg">Ödənişə Keç</button>
                     </form>

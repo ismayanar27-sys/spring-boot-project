@@ -19,13 +19,16 @@ public class SecurityConfig {
         http
                 // 1: CSRF Qorumasının Tənzimlənməsi
                 .csrf(csrf -> csrf
-                        // DÜZƏLDİLDİ: Müştərinin POST etdiyi API yolları da bura əlavə olundu.
+                        // Müştərinin POST etdiyi API yolları da bura əlavə olundu.
                         // Əgər /api/orders ignore edilməsəydi, front-end-dən sifariş keçəndə 403 Forbidden xətası verərdi.
                         .ignoringRequestMatchers(
                                 "/contact",
                                 "/book-a-table",
-                                "/api/orders",
-                                "/api/orders/create-payment"
+                                "/api/orders"
+                                // SİLİNDİ: "/api/orders/create-payment"
+                                // SƏBƏB: bu sorğu brauzer formu ilə gedir və sessiyaya bağlıdır,
+                                // CSRF tokeni ilə qorunmalıdır. cart.html formasına token əlavə olunub
+                                // (ikisi eyni commit-də deploy edilməlidir, yoxsa forma 403 verər).
                         )
                         // Qalan POST sorğuları (məsələn, admin login paneli) üçün CSRF tokeni kukidə saxlayır.
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -38,6 +41,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/book-a-table").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/create-payment").permitAll()
+
+                        // Portmanat callback-i açıq yazılır (imzanı PaymentController yoxlayır).
+                        // Əvvəl yalnız anyRequest() ilə işləyirdi; gələcəkdə anyRequest() sərtləşdirilsə
+                        // ödəniş callback-i səssizcə login-ə yönləndirilərdi.
+                        .requestMatchers(HttpMethod.GET, "/api/payments/callback").permitAll()
 
                         // Müştəri öz səbətinə baxa bilər (Hər kəsə açıqdır)
                         // Qeyd: Bu qayda aşağıdakı /api/orders/** qaydasından mütləq ƏVVƏL gəlməlidir!

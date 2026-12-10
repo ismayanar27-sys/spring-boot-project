@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Data
@@ -26,6 +27,6 @@ public class OrderDto {
     private LocalDateTime orderDate;
 
     private String paymentMethod;
-
-    private List<OrderItemDto> orderItems;
+    // null əvəzinə boş siyahı (NPE riskini aradan qaldırır)
+    private List<OrderItemDto> orderItems = new ArrayList<>();
 }

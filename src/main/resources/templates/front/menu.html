@@ -39,7 +39,6 @@
             color: #e60000;
             font-weight: bold;
         }
-
         /* Səbət üçün stillər */
         .cart-fab {
             position: fixed;
@@ -111,8 +110,6 @@
                         <div class="card-footer bg-white border-0 text-center">
 
                             <h5 class="price" th:text="${#numbers.formatDecimal(product.price, 0, 'COMMA', 2, 'POINT')} + ' AZN'">15.00 AZN</h5>
-
-                            <!-- Səbətə əlavə et düyməsi - bunsuz məhsulları sifariş etmək mümkün deyildi -->
                             <button type="button"
                                     class="btn btn-warning w-100 mt-2 add-to-cart-btn"
                                     th:attr="data-id=${product.id},data-name=${product.name},data-price=${product.price}">
@@ -127,7 +124,6 @@
                     <h3 class="text-muted">Təəssüf ki, hazırda məhsul yoxdur.</h3>
                     <p>Zəhmət olmasa Admin Panelindən məhsul əlavə edin.</p>
                 </div>
-
             </div>
         </div>
     </section>
@@ -136,7 +132,7 @@
 <footer th:replace="~{front/fragments/footer :: footer}"></footer>
 
 <!-- Üzən səbət düyməsi -->
-<button type="button" class="cart-fab" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas" aria-controls="cartOffcanvas">
+<button type="button" class="cart-fab" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas" aria-controls="cartOffcanvas" aria-label="Səbətə bax">
     <i class="bi bi-cart3"></i>
     <span id="cartCount" class="badge bg-danger rounded-pill">0</span>
 </button>
@@ -167,15 +163,17 @@
             <form id="checkoutForm">
                 <div class="mb-2">
                     <label class="form-label">Ad Soyad</label>
-                    <input type="text" id="customerName" class="form-control" autocomplete="name" required>
+                    <!-- ƏLAVƏ EDİLDİ: maxlength (OrderCreateDto: 100) -->
+                    <input type="text" id="customerName" class="form-control" autocomplete="name" maxlength="100" required>
                 </div>
                 <div class="mb-2">
                     <label class="form-label">E-poçt</label>
-                    <input type="email" id="customerEmail" class="form-control" autocomplete="email" required>
+                    <input type="email" id="customerEmail" class="form-control" autocomplete="email" maxlength="254" required>
                 </div>
                 <div class="mb-2">
                     <label class="form-label">Telefon</label>
-                    <input type="tel" id="customerPhone" class="form-control" placeholder="+994 XX XXX XX XX" autocomplete="tel" required>
+                    <!-- ƏLAVƏ EDİLDİ: maxlength (OrderCreateDto: 30) -->
+                    <input type="tel" id="customerPhone" class="form-control" placeholder="+994 XX XXX XX XX" autocomplete="tel" maxlength="30" required>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Ödəniş üsulu</label>
@@ -203,24 +201,61 @@
     (function () {
         const CART_STORAGE_KEY = 'restoranCart';
 
+        // server limitləri ilə eyni (OrderItemDto @Max(100), OrderCreateDto @Size(max = 50))
+        const MAX_QUANTITY = 100;
+        const MAX_DISTINCT_ITEMS = 50;
+
+        // innerHTML-ə yazılan mətn escape olunur (XSS-in qarşısı)
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function sanitizeCart(raw) {
+            if (!Array.isArray(raw)) return [];
+            return raw
+                .filter(item => item
+                    && Number.isInteger(item.productId) && item.productId > 0
+                    && Number.isInteger(item.quantity) && item.quantity > 0
+                    && typeof item.price === 'number' && isFinite(item.price) && item.price >= 0
+                    && typeof item.productName === 'string')
+                .map(item => ({
+                    productId: item.productId,
+                    productName: item.productName,
+                    price: item.price,
+                    quantity: Math.min(item.quantity, MAX_QUANTITY)
+                }))
+                .slice(0, MAX_DISTINCT_ITEMS);
+        }
+
         function getCart() {
             try {
-                return JSON.parse(localStorage.getItem(CART_STORAGE_KEY)) || [];
+                return sanitizeCart(JSON.parse(localStorage.getItem(CART_STORAGE_KEY)));
             } catch (e) {
                 return [];
             }
         }
 
         function saveCart(cart) {
-            localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+            try {
+                localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+            } catch (e) {
+                console.warn('Səbət yaddaşa yazıla bilmədi.', e);
+            }
         }
 
         function addToCart(id, name, price) {
+            if (!Number.isInteger(id) || id <= 0 || !isFinite(price) || price < 0) return;
+
             const cart = getCart();
             const existing = cart.find(item => item.productId === id);
             if (existing) {
-                existing.quantity += 1;
+                existing.quantity = Math.min(existing.quantity + 1, MAX_QUANTITY);
             } else {
+                if (cart.length >= MAX_DISTINCT_ITEMS) return;
                 cart.push({productId: id, productName: name, price: price, quantity: 1});
             }
             saveCart(cart);
@@ -231,7 +266,7 @@
             let cart = getCart();
             const item = cart.find(item => item.productId === id);
             if (!item) return;
-            item.quantity += delta;
+            item.quantity = Math.min(item.quantity + delta, MAX_QUANTITY);
             if (item.quantity <= 0) {
                 cart = cart.filter(item => item.productId !== id);
             }
@@ -273,14 +308,14 @@
                 return `
                     <div class="cart-item-row">
                         <div>
-                            <div class="fw-semibold">${item.productName}</div>
+                            <div class="fw-semibold">${escapeHtml(item.productName)}</div>
                             <div class="text-muted small">${item.price.toFixed(2)} AZN</div>
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="dec" data-id="${item.productId}">-</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="dec" data-id="${item.productId}" aria-label="Azalt">-</button>
                             <span>${item.quantity}</span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="inc" data-id="${item.productId}">+</button>
-                            <button type="button" class="btn btn-link text-danger btn-sm" data-action="remove" data-id="${item.productId}">
+                            <button type="button" class="btn btn-outline-secondary btn-sm cart-item-qty-btn" data-action="inc" data-id="${item.productId}" aria-label="Artır">+</button>
+                            <button type="button" class="btn btn-link text-danger btn-sm" data-action="remove" data-id="${item.productId}" aria-label="Səbətdən sil">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
@@ -317,6 +352,11 @@
             if (removeBtn) {
                 const id = parseInt(removeBtn.dataset.id, 10);
                 removeFromCart(id);
+            }
+        });
+        window.addEventListener('storage', function (e) {
+            if (e.key === CART_STORAGE_KEY) {
+                renderCart();
             }
         });
 
@@ -356,13 +396,21 @@
                         return response.json()
                             .catch(() => ({}))
                             .then(errBody => {
-                                throw new Error(errBody.message || 'Sifariş göndərilərkən xəta baş verdi. Məlumatları yoxlayıb yenidən cəhd edin.');
+                                // ƏLAVƏ EDİLDİ: server validasiya xətalarının (fieldErrors) konkret mesajları göstərilir
+                                const fieldMessages = errBody.fieldErrors
+                                    ? Object.values(errBody.fieldErrors).join(' ')
+                                    : '';
+                                const baseMessage = errBody.message
+                                    || 'Sifariş göndərilərkən xəta baş verdi. Məlumatları yoxlayıb yenidən cəhd edin.';
+                                throw new Error(fieldMessages ? baseMessage + ' ' + fieldMessages : baseMessage);
                             });
                     }
                     return response.json();
                 })
                 .then(() => {
-                    localStorage.removeItem(CART_STORAGE_KEY);
+                    try {
+                        localStorage.removeItem(CART_STORAGE_KEY);
+                    } catch (e) { /* məxfi rejimdə xəta ola bilər, yönləndirməyə mane olmasın */ }
                     window.location.href = '/api/orders/cart';
                 })
                 .catch(err => {
@@ -376,6 +424,5 @@
         renderCart();
     })();
 </script>
-
 </body>
 </html>

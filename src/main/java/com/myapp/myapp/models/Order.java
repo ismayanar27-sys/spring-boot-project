@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -76,7 +77,7 @@ public class Order {
     // Sifariş bazaya ilk dəfə yazılmadan əvvəl avtomatik işləyir
     @PrePersist
     protected void onCreate() {
-        this.orderDate = LocalDateTime.now();
+        this.orderDate = LocalDateTime.now(ZoneId.of("Asia/Baku"));
     }
 
     // Sifarişə məhsul əlavə edir

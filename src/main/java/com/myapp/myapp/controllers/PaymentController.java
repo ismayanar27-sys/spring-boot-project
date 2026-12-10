@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HexFormat;
 
 @Controller
@@ -28,8 +30,6 @@ public class PaymentController {
 
     // Portmanat.az tərəfindən göndərilən geri dönüş sorğusunu idarə edir.
     // URL: /api/payments/callback?status=ok&transactionId=...&sign=...
-    //"sign" parametri hələ göndərilmir (kart inteqrasiyası hazır deyil) -
-    // ona görə "required = false" qoyulub, kart olmadan da 400 xətası vermir.
     @GetMapping("/callback")
     public String handlePaymentCallback(
             @RequestParam("status") String status,
@@ -38,7 +38,7 @@ public class PaymentController {
     ) {
         if (!isSignatureValid(status, transactionId, sign)) {
             log.error("Ödəniş callback-də imza doğrulanmadı! transactionId={}", transactionId);
-            return "redirect:/api/orders/checkout/failure?transactionId=" + transactionId;
+            return failureRedirect(transactionId);
         }
 
         boolean success = "ok".equalsIgnoreCase(status);
@@ -47,33 +47,44 @@ public class PaymentController {
             orderService.confirmPaymentByTransactionId(transactionId, success);
         } catch (EntityNotFoundException e) {
             log.error("Callback-də bilinməyən transactionId: {}", transactionId);
-            return "redirect:/api/orders/checkout/failure?transactionId=" + transactionId;
+            return failureRedirect(transactionId);
         }
 
         if (success) {
-            return "redirect:/api/orders/checkout/success?transactionId=" + transactionId;
+            // transactionId URL-ə yazılanda encode olunur
+            return "redirect:/api/orders/checkout/success?transactionId=" + encode(transactionId);
         } else {
-            return "redirect:/api/orders/checkout/failure?transactionId=" + transactionId;
+            return failureRedirect(transactionId);
         }
+    }
+
+    // eyni redirect-in təkrarını və encode-u bir yerdə saxlayır
+    private String failureRedirect(String transactionId) {
+        return "redirect:/api/orders/checkout/failure?transactionId=" + encode(transactionId);
+    }
+
+    // query parametrində xüsusi simvol (&, #, boşluq) redirect-i pozmasın
+    private String encode(String value) {
+        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
     }
 
     /**
      * HMAC-SHA256 ilə imza yoxlaması.
      *
-     * KART HAZIR OLMAYANDA: secretKey boşdur -> yoxlama avtomatik keçir, log-a
-     * xəbərdarlıq yazılır, sistem normal işləməyə davam edir.
+     * DÜZƏLDİLDİ (şərh kodla uyğunlaşdırıldı): secretKey boşdursa yoxlama KEÇMİR,
+     * callback rədd edilir (təhlükəsiz davranış). Yəni kart hazır olana qədər
+     * heç bir ödəniş callback-i sifarişi PAID edə bilməz.
      *
      * KART HAZIR OLANDA İŞ:
-     * 1) Render-də PORTMANAT_SECRET_KEY environment variable-ını təyin eDILIR.
-     * 2) Portmanat-ın rəsmi sənədlərinə bax - onlar HANSI sahələri (status,
-     *    transactionId, amount və s.), HANSI SIRAYLA və HANSI hash alqoritmi
-     *    ilə imzalayır. Aşağıdakı "payload" sətrini elə buna uyğun dəyiş.
-     *    (Hazırkı "status:transactionId" formatı YALNIZ nümunədir, real
-     *    Portmanat formatı ilə üst-üstə düşməyə bilər.)
+     * 1) Render-də PORTMANAT_SECRET_KEY environment variable-ını təyin et.
+     * 2) Portmanat-ın rəsmi sənədlərinə bax - HANSI sahələri, HANSI SIRAYLA və
+     *    HANSI hash alqoritmi ilə imzaladıqlarına uyğun "payload" sətrini dəyiş.
+     *    (Hazırkı "status:transactionId" formatı YALNIZ nümunədir.)
      */
     private boolean isSignatureValid(String status, String transactionId, String sign) {
         if (secretKey == null || secretKey.isBlank()) {
-            log.warn("PORTMANAT_SECRET_KEY təyin olunmayıb - imza yoxlaması ATLANILIR (yalnız kart hazır olana qədər normaldır).");
+            // SİLİNDİ: "imza yoxlaması ATLANILIR" (yanıldıcı idi, kod əslində false qaytarır)
+            log.warn("PORTMANAT_SECRET_KEY təyin olunmayıb - callback RƏDD EDİLİR.");
             return false;
         }
 
@@ -87,7 +98,12 @@ public class PaymentController {
             mac.init(new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] hash = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
             String expectedSign = HexFormat.of().formatHex(hash);
-            return expectedSign.equalsIgnoreCase(sign);
+
+            //constant-time müqayisə (timing hücumlarının qarşısı)
+            return MessageDigest.isEqual(
+                    expectedSign.getBytes(StandardCharsets.UTF_8),
+                    sign.trim().toLowerCase().getBytes(StandardCharsets.UTF_8)
+            );
         } catch (Exception e) {
             log.error("İmza hesablanarkən xəta baş verdi", e);
             return false;

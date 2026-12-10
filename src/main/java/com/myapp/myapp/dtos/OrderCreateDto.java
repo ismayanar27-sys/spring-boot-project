@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -18,17 +19,26 @@ public class OrderCreateDto {
 
     @NotBlank(message = "E-poçt ünvanı boş qala bilməz.")
     @Email(message = "Düzgün e-poçt formatı daxil edin.")
+    //uzunluq həddi (DB sütunu və e-poçt standartı)
+    @Size(max = 254, message = "E-poçt ünvanı 254 simvoldan çox ola bilməz.")
     private String customerEmail;
 
     @NotBlank(message = "Telefon nömrəsi boş qala bilməz.")
     @Size(max = 30, message = "Telefon nömrəsi 30 simvoldan çox ola bilməz.")
+    // telefon formatı (yalnız rəqəm, +, boşluq, tire, mötərizə)
+    @Pattern(regexp = "^[+0-9()\\-\\s]{7,30}$", message = "Düzgün telefon nömrəsi daxil edin.")
     private String customerPhone;
 
     @NotEmpty(message = "Sifarişdə ən azı bir məhsul olmalıdır.")
+    // yuxarı hədd (menu.html-dəki MAX_DISTINCT_ITEMS ilə eyni)
+    @Size(max = 50, message = "Bir sifarişdə ən çox 50 müxtəlif məhsul ola bilər.")
     @Valid
     private List<OrderItemDto> orderItems;
 
     @NotBlank(message = "Ödəniş üsulu seçilməlidir.")
+    // yalnız menu.html-dəki real ödəniş üsulları qəbul olunur
+    @Pattern(regexp = "^(Nağd \\(çatdırılma zamanı\\)|Kart \\(onlayn\\))$",
+            message = "Yanlış ödəniş üsulu.")
     private String paymentMethod;
 
 }

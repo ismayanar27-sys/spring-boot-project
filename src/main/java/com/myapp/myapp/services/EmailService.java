@@ -1,9 +1,10 @@
 package com.myapp.myapp.services;
 
-import com.fasterxml.jackson.databind.ObjectMapper; // JSON yaratmaq üçün (Jackson artıq layihədə var, spring-boot-starter-web ilə gəlir)
+import com.fasterxml.jackson.databind.ObjectMapper; // JSON yaratmaq üçün ( spring-boot-starter-web ilə gəlir)
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j; // Loglama üçün (System.out/err əvəzinə)
 import org.springframework.beans.factory.annotation.Value; // application.properties-dən dəyər oxumaq üçün
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.net.http.HttpClient; // Java-nın öz daxili HTTP client-i - əlavə kitabxana lazım deyil
@@ -39,8 +40,7 @@ public class EmailService {
     @Value("${brevo.api-key}")
     private String brevoApiKey;
 
-    // Brevo-da "Verified" statusda olan göndərən email ünvanı (sənin ismayanar27@gmail.com-un)
-    @Value("${brevo.sender-email:ismayanar27@gmail.com}")
+    @Value("${brevo.sender-email}")
     private String senderEmail;
 
     // Mail alanların "Kimdən" sahəsində görəcəyi ad (sadəcə görünüş üçündür, funksionallığa təsir etmir)
@@ -53,7 +53,17 @@ public class EmailService {
      * ContactServiceImpl, ReservationServiceImpl kimi bu metodu çağıran yerlərdə
      * heç bir dəyişiklik lazım deyil.)
      */
+    // @Async - e-poçt API-sini gözləməklə HTTP thread-i (10 san.-yə qədər) bloklamasın.
+    // MyappApplication-da @EnableAsync olmalıdır.
+    @Async
     public void sendEmail(String toEmail, String subject, String htmlBody) {
+
+        // boş alıcı ünvanı Brevo-ya göndərilməsin (boş yerə xəta verirdi)
+        if (toEmail == null || toEmail.isBlank()) {
+            log.warn("E-poçt göndərilmədi: alıcı ünvanı boşdur. subject={}", subject);
+            return;
+        }
+
         try {
             // 1. ADDIM: Brevo-nun tələb etdiyi JSON strukturunu addım-addım qururuq.
             // Brevo belə bir JSON gözləyir:
@@ -69,7 +79,7 @@ public class EmailService {
             // Alıcı məlumatı (Brevo-nun API-si "to" sahəsini massiv/array kimi tələb edir,
             // ona görə tək alıcı olsa belə, array içinə qoyuruq)
             ObjectNode recipient = objectMapper.createObjectNode();
-            recipient.put("email", toEmail);
+            recipient.put("email", toEmail.trim());
             payload.putArray("to").add(recipient);
 
             payload.put("subject", subject);
@@ -96,14 +106,27 @@ public class EmailService {
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 log.info("E-poçt Brevo vasitəsilə uğurla göndərildi: {}", toEmail);
             } else {
-                log.error("Brevo e-poçt göndərmə xətası. Status: {}, Cavab: {}", response.statusCode(), response.body());
+                // cavab gövdəsi loga çox uzun yazılmasın (maksimum 500 simvol)
+                String body = response.body();
+                if (body != null && body.length() > 500) {
+                    body = body.substring(0, 500) + "...";
+                }
+                log.error("Brevo e-poçt göndərmə xətası. Status: {}, Cavab: {}", response.statusCode(), body);
             }
+        } catch (InterruptedException e) {
+            //interrupt bayrağı bərpa olunur (əvvəl ümumi catch-də udulurdu)
+            Thread.currentThread().interrupt();
+            log.error("E-poçt göndərilməsi yarımçıq kəsildi: {}", toEmail);
         } catch (Exception e) {
             // Mail göndərilməsi uğursuz olsa da, bu, çağıran metodun (məsələn rezervasiya
             // yadda saxlama) uğurunu təsirləndirmir - çağıran tərəfdə artıq öz try-catch-i var.
             log.error("E-poçt göndərilməsi zamanı gözlənilməyən xəta baş verdi", e);
         }
     }
+
+    //  @Async - OrderServiceImpl bu metodu birbaşa çağırır, ona görə də async olmalıdır
+    // (daxildən sendEmail çağırışı proxy-dən keçmir, buna görə bu metodun öz @Async-i lazımdır)
+    @Async
     public void sendOrderConfirmationEmail(String toEmail, String subject, String body) {
         sendEmail(toEmail, subject, body);
     }

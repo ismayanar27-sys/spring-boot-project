@@ -7,12 +7,10 @@ import java.util.List;
 
 @Repository
 public interface ClientRepository extends JpaRepository<Client, Long> {
-    // Ad, email və ya təsvirə görə axtarış metodu.
-    // 'Containing' keyword-ü LIKE sorğusu yaradır, axtarış sözünün hər hansı hissədə olmasını yoxlayır.
-    // ProductRepository-dəki (findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase) eyni
-    // konvensiyaya uyğunlaşdırıldı. Əvvəlki versiyada axtarış böyük/kiçik
-    // hərfə həssas idi - bazadakı adlar fərqli registrdə yazılıbsa
-    // (məsələn "Anar" vs "anar") nəticə tapılmırdı.
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
     List<Client> findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
             String name, String email, String description);
 }

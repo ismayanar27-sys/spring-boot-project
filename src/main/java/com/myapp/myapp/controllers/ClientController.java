@@ -4,8 +4,10 @@ import com.myapp.myapp.dtos.ClientDtos.ClientCreateDto;
 import com.myapp.myapp.dtos.ClientDtos.ClientDto;
 import com.myapp.myapp.dtos.ClientDtos.ClientUpDateDto;
 import com.myapp.myapp.services.ClientService;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -29,10 +31,10 @@ public class ClientController {
     @GetMapping
     public String getAllClients(@RequestParam(value = "keyword", required = false) String keyword, Model model) {
         List<ClientDto> clients;
-        // Əgər axtarış sözü (keyword) boş deyilsə, axtarış funksiyasını işə sal.
-        if (keyword != null && !keyword.isEmpty()) {
+        // yalnız boşluqdan ibarət keyword boş nəticə verməsin (trim ilə yoxlanılır)
+        if (keyword != null && !keyword.trim().isEmpty()) {
             clients = clientService.searchClients(keyword);
-            // Frontend-də axtarış inputunun dəyərini saxlamaq üçün əlavə edirik.
+            // Frontend-də axtarış inputunun dəyərini saxlamaq üçün əlavə edirik
             model.addAttribute("keyword", keyword);
         } else {
             // Əks halda, bütün müştərilərin siyahısını göstər.
@@ -44,13 +46,11 @@ public class ClientController {
 
     @GetMapping("/{id}")
     public String getClientById(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
-        // try-catch - musteri tapilmasa cirkin 500 sehifesi evezine
-        // rahat mesajla siyahiya geri qaytarir
         try {
             ClientDto client = clientService.getClientsId(id);
             model.addAttribute("client", client);
             return "admin/clients/client-details";
-        } catch (RuntimeException e) {
+        } catch (EntityNotFoundException e) { // DÜZƏLDİLDİ: RuntimeException əvəzinə (real xətalar gizlənməsin)
             log.error("Musteri tapilmadi ID: {}", id);
             redirectAttributes.addFlashAttribute("errorMessage", "Xəta: Müştəri ID-si (" + id + ") tapılmadı.");
             return "redirect:/admin/clients";
@@ -67,13 +67,17 @@ public class ClientController {
     public String addClient(@Valid @ModelAttribute("clientCreateDto") ClientCreateDto clientCreateDto,
                             BindingResult bindingResult,
                             RedirectAttributes redirectAttributes) {
-        // @NotBlank/@Email annotasiyaları bunsuz heç vaxt işə düşmürdü -
-        // boş adla/email-lə müştəri əlavə etmək mümkün idi.
         if (bindingResult.hasErrors()) {
             log.warn("Müştəri əlavə edilərkən validasiya xətası baş verdi.");
             return "admin/clients/client-add";
         }
-        clientService.createClients(clientCreateDto);
+        try {
+            clientService.createClients(clientCreateDto);
+        } catch (IllegalArgumentException | DataIntegrityViolationException e) {
+            log.warn("Müştəri əlavə edilmədi (təkrar e-poçt): {}", clientCreateDto.getEmail());
+            bindingResult.rejectValue("email", "email.duplicate", "Bu e-poçt ünvanı ilə müştəri artıq mövcuddur.");
+            return "admin/clients/client-add";
+        }
         redirectAttributes.addFlashAttribute("successMessage", "Müştəri uğurla əlavə edildi!");
         return "redirect:/admin/clients";
     }
@@ -84,7 +88,7 @@ public class ClientController {
             ClientUpDateDto clientUpDateDto = clientService.findClientById(id);
             model.addAttribute("clientUpDateDto", clientUpDateDto);
             return "admin/clients/client-update";
-        } catch (RuntimeException e) {
+        } catch (EntityNotFoundException e) { // DÜZƏLDİLDİ: RuntimeException əvəzinə
             log.error("Redakte ucun musteri tapilmadi ID: {}", id);
             redirectAttributes.addFlashAttribute("errorMessage", "Redaktə etmək istədiyiniz müştəri tapılmadı.");
             return "redirect:/admin/clients";
@@ -96,12 +100,27 @@ public class ClientController {
                                @Valid @ModelAttribute("clientUpDateDto") ClientUpDateDto clientUpDateDto,
                                BindingResult bindingResult,
                                RedirectAttributes redirectAttributes) {
+        // ƏLAVƏ EDİLDİ: id URL-dən götürülür və yoxlamadan ƏVVƏL təyin olunur,
+        // yoxsa xəta halında formanın action ünvanı pozula bilər
+        clientUpDateDto.setId(id);
+
         if (bindingResult.hasErrors()) {
             log.warn("Müştəri yenilənərkən validasiya xətası baş verdi. ID={}", id);
             return "admin/clients/client-update";
         }
+
         //true/false nəticəsi yoxlanılır - əvvəl "uğurlu" yazılırdı, müştəri tapılmasa belə
-        boolean updated = clientService.updateClients(clientUpDateDto, id);
+        // SİLİNDİ: boolean updated = clientService.updateClients(clientUpDateDto, id);
+        // DÜZƏLDİLDİ: təkrar e-poçt formada konkret mesajla göstərilir (əvvəl 500 verirdi)
+        boolean updated;
+        try {
+            updated = clientService.updateClients(clientUpDateDto, id);
+        } catch (IllegalArgumentException | DataIntegrityViolationException e) {
+            log.warn("Müştəri yenilənmədi (təkrar e-poçt). ID={}", id);
+            bindingResult.rejectValue("email", "email.duplicate", "Bu e-poçt ünvanı ilə müştəri artıq mövcuddur.");
+            return "admin/clients/client-update";
+        }
+
         if (updated) {
             redirectAttributes.addFlashAttribute("successMessage", "Müştəri uğurla yeniləndi!");
         } else {

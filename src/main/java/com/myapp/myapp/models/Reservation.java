@@ -1,5 +1,6 @@
 package com.myapp.myapp.models;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId; // Bakı saat qurşağı üçün
 
 // JPA-ya deyir ki, bu class bazada bir cədvəldir
 @Entity
@@ -23,27 +25,42 @@ public class Reservation {
     private Long id;
 
     // Formdan gələn məlumatlar
+    // DTO-dakı @NotBlank və @Size limitlərinə uyğunlaşdırıldı
+    @Column(nullable = false, length = 100)
     private String name;
+
+    @Column(nullable = false, length = 30)
     private String phone;
+
+    @Column(nullable = false, length = 254)
     private String email;
 
     // Rezervasiya tarixi
+    @Column(nullable = false) // ƏLAVƏ EDİLDİ
     private LocalDate reservationDate;
 
     // Rezervasiya saatı
+    @Column(nullable = false) // ƏLAVƏ EDİLDİ
     private LocalTime reservationTime;
 
     // Rezervasiyada iştirak edəcək insanların sayı
+    @Column(nullable = false) // ƏLAVƏ EDİLDİ
     private Integer people;
 
     // Müştərinin əlavə mesajı
+    // DÜZƏLDİLDİ: DTO 500 simvola icazə verir, default varchar(255) xəta verirdi
+    @Column(length = 500)
     private String message;
 
     // Rezervasiyanın bazaya yazılma vaxtı
+    // yaradılma vaxtı sonradan dəyişdirilə bilməsin
+    @Column(updatable = false)
     private LocalDateTime createdAt;
 
-    // ƏLAVƏ EDİLDİ: Reservation statusunu idarə etmək üçün istifadə olunur.
+    // Reservation statusunu idarə etmək üçün istifadə olunur.
+    // @PrePersist həmişə təyin etdiyi üçün nullable = false
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private ReservationStatus status;
 
     // Boş Konstruktor (JPA üçün vacibdir)
@@ -72,9 +89,10 @@ public class Reservation {
     // Entity bazaya ilk dəfə yazılmadan əvvəl avtomatik işləyir
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        // server UTC-də işləsə də Bakı vaxtı yazılır (servis qatındakı F-06 ilə uyğun)
+        this.createdAt = LocalDateTime.now(ZoneId.of("Asia/Baku"));
 
-        // ƏLAVƏ EDİLDİ: Yeni reservation default olaraq PENDING statusu ilə başlayır.
+        // Yeni reservation default olaraq PENDING statusu ilə başlayır.
         if (this.status == null) {
             this.status = ReservationStatus.PENDING;
         }
@@ -152,7 +170,6 @@ public class Reservation {
         this.createdAt = createdAt;
     }
 
-    // ƏLAVƏ EDİLDİ: Reservation statusunun getter və setter metodları.
     public ReservationStatus getStatus() {
         return status;
     }

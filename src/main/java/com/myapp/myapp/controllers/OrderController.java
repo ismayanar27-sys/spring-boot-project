@@ -2,7 +2,7 @@ package com.myapp.myapp.controllers;
 
 import com.myapp.myapp.dtos.OrderCreateDto;
 import com.myapp.myapp.dtos.OrderDto;
-import com.myapp.myapp.models.OrderStatus; // ƏLAVƏ EDİLDİ: status yoxlaması üçün
+import com.myapp.myapp.models.OrderStatus;
 import com.myapp.myapp.services.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpSession;
@@ -27,9 +27,8 @@ import java.util.UUID;
 public class OrderController {
 
     private static final String CART_SESSION_KEY = "CURRENT_ORDER_ID";
-
+    private static final String CARD_PAYMENT_METHOD = "Kart (onlayn)";
     private final OrderService orderService;
-
     // application.properties-dən oxunur: portmanat.merchant-id=${PORTMANAT_MERCHANT_ID}
     @Value("${portmanat.merchant-id:}")
     private String merchantId;
@@ -63,7 +62,7 @@ public class OrderController {
 
     @GetMapping("/cart")
     public String viewCart(Model model, HttpSession session) {
-        Long currentOrderId = (Long) session.getAttribute(CART_SESSION_KEY);
+        Long currentOrderId = getSessionOrderId(session);
         OrderDto order = null;
 
         if (currentOrderId != null) {
@@ -85,13 +84,18 @@ public class OrderController {
     }
 
     @PostMapping("/create-payment")
-    // DÜZƏLDİLDİ: HttpSession parametri əlavə olundu
     public String createPayment(@RequestParam("orderId") Long orderId, HttpSession session) {
 
-        // ƏLAVƏ EDİLDİ: yalnız öz sessiyasındakı sifariş üçün ödəniş başlada bilər
-        Long sessionOrderId = (Long) session.getAttribute(CART_SESSION_KEY);
+        // yalnız öz sessiyasındakı sifariş üçün ödəniş başlada bilər
+        Long sessionOrderId = getSessionOrderId(session);
         if (sessionOrderId == null || !sessionOrderId.equals(orderId)) {
             log.warn("Başqa sessiyanın sifarişi üçün ödəniş cəhdi. orderId={}", orderId);
+            return "redirect:/api/orders/cart";
+        }
+
+        // merchantId təyin olunmayıbsa istifadəçi etibarsız ödəniş ünvanına göndərilməsin
+        if (merchantId == null || merchantId.isBlank()) {
+            log.error("PORTMANAT_MERCHANT_ID təyin olunmayıb, ödəniş başladıla bilmir. orderId={}", orderId);
             return "redirect:/api/orders/cart";
         }
 
@@ -105,7 +109,13 @@ public class OrderController {
             return "redirect:/api/orders/cart";
         }
 
-        // ƏLAVƏ EDİLDİ: yalnız gözləyən (PENDING) və ya uğursuz (FAILED) sifariş ödənişə keçə bilər
+        // nağd ödənişli sifariş onlayn ödənişə keçə bilməz
+        if (!CARD_PAYMENT_METHOD.equals(order.getPaymentMethod())) {
+            log.warn("Onlayn ödəniş üsulu olmayan sifariş üçün ödəniş cəhdi. orderId={}", orderId);
+            return "redirect:/api/orders/cart";
+        }
+
+        // yalnız gözləyən (PENDING) və ya uğursuz (FAILED) sifariş ödənişə keçə bilər
         if (!OrderStatus.PENDING.getLabel().equals(order.getStatus())
                 && !OrderStatus.FAILED.getLabel().equals(order.getStatus())) {
             log.warn("Ödəniş üçün uyğun olmayan status. orderId={}, status={}", orderId, order.getStatus());
@@ -125,7 +135,6 @@ public class OrderController {
 
         /*
          * Transaction ID-ni sifarişə bağlayırıq.
-         *
          * attachTransactionId() EntityNotFoundException ata bilər.
          * Buna görə ayrıca try-catch istifadə olunur.
          */
@@ -144,6 +153,16 @@ public class OrderController {
             );
 
             return "redirect:/api/orders/cart";
+
+        } catch (Exception e) {
+            // gözlənilməz xəta (məs. DB) müştəriyə 500 səhifəsi göstərməsin
+            log.error(
+                    "TransactionId bağlanarkən gözlənilməz xəta. orderId={}",
+                    orderId,
+                    e
+            );
+
+            return "redirect:/api/orders/cart";
         }
 
         /*
@@ -157,24 +176,22 @@ public class OrderController {
         );
 
         /*
-         * Demo Portmanat URL-i.
-         *
+         * Demo Portmanat URL-i
          * Real inteqrasiyada Portmanat sənədlərindəki
          * bütün parametrlər və signature əlavə olunacaq.
          */
         String paymentUrl =
                 "https://www.portmanat.az/az/pay"
-                        + "?amount=" + order.getTotalAmount()
+                        + "?amount=" + order.getTotalAmount().toPlainString()
                         + "&description=" + description
-                        + "&transactionId=" + transactionId
-                        + "&merchantId=" + merchantId;
+                        + "&transactionId=" + URLEncoder.encode(transactionId, StandardCharsets.UTF_8)
+                        + "&merchantId=" + URLEncoder.encode(merchantId, StandardCharsets.UTF_8);
 
         return "redirect:" + paymentUrl;
     }
 
     /*
-     * Ödəniş uğurlu olduqda göstərilən səhifə.
-     *
+     * Ödəniş uğurlu olduqda göstərilən səhifə
      * PaymentController callback-dən buraya redirect edir.
      */
     @GetMapping("/checkout/success")
@@ -195,7 +212,6 @@ public class OrderController {
 
     /*
      * Ödəniş uğursuz olduqda göstərilən səhifə.
-     *
      * PaymentController callback-dən buraya redirect edir.
      */
     @GetMapping("/checkout/failure")
@@ -212,5 +228,11 @@ public class OrderController {
         );
 
         return "admin/checkout/failure";
+    }
+
+    //sessiyadakı sifariş ID-sini təhlükəsiz oxuyur (tip uyğun deyilsə null)
+    private Long getSessionOrderId(HttpSession session) {
+        Object value = session.getAttribute(CART_SESSION_KEY);
+        return value instanceof Long ? (Long) value : null;
     }
 }
