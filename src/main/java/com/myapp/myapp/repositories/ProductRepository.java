@@ -15,6 +15,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             String name,
             String description
     );
-
-
+    //  kateqoriyaya görə də axtarış (admin axtarış placeholder-i
+    // "Ad və ya kateqoriyaya görə axtar..." və README ilə uyğun olması üçün)
+    List<Product> findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrCategoryContainingIgnoreCase(
+            String name,
+            String description,
+            String category
+    );
 }

@@ -3,9 +3,9 @@ package com.myapp.myapp.dtos.ClientDtos;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.Data; // Getter, setter və digər standart metodları avtomatik yaratmaq üçün Lombok annotasiyası.
+import lombok.Data; // Getter, setter və digər standart metodları avtomatik yaratmaq üçün Lombok annotasiyası
 
-@Data // Bu sinfin bütün sahələri üçün getter və setter metodlarını yaradır.
+@Data // Bu sinfin bütün sahələri üçün getter və setter metodlarını yaradır
 public class ClientCreateDto {
 
     @NotBlank(message = "Müştərinin adı boş qala bilməz.")
@@ -14,6 +14,9 @@ public class ClientCreateDto {
 
     @Size(max = 1000, message = "Təsvir 1000 simvoldan çox ola bilməz.")
     private String description; // Müştəri haqqında qısa təsvir
+
+    // Client.email sütunu (length = 254) ilə uyğun limit
+    @Size(max = 254, message = "E-poçt 254 simvoldan çox ola bilməz.")
 
     @Size(max = 1000, message = "Məlumat 1000 simvoldan çox ola bilməz.")
     private String information; // Əlavə məlumat

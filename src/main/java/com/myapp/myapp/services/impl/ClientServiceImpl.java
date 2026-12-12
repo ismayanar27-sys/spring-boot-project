@@ -6,6 +6,7 @@ import com.myapp.myapp.dtos.ClientDtos.ClientUpDateDto;
 import com.myapp.myapp.models.Client;
 import com.myapp.myapp.repositories.ClientRepository;
 import com.myapp.myapp.services.ClientService;
+import jakarta.persistence.EntityNotFoundException; //controller bu xətanı tutur
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
@@ -35,15 +36,24 @@ public class ClientServiceImpl implements ClientService {
 
     @Override
     public ClientDto getClientsId(Long id) {
-        // ID-yə görə müştərini tapır. Tapmasa mənalı mesajla xəta atır. (ELAVE EDILDI: mesaj)
+        // ID-yə görə müştərini tapır. Tapmasa mənalı mesajla xəta atır. ( mesaj)
+        // ClientController EntityNotFoundException tutur, RuntimeException isə 500 verirdi.
         Client client = clientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Müştəri tapılmadı, ID: " + id));
+                .orElseThrow(() -> new EntityNotFoundException("Müştəri tapılmadı, ID: " + id));
         // Tapılan Client obyektini ClientDto obyektinə çevirir.
         return modelMapper.map(client, ClientDto.class);
     }
 
     @Override
     public boolean createClients(ClientCreateDto clientCreateDto) {
+        // e-poçt böyük/kiçik hərfdən asılı olmayaraq təkrar yoxlanılır.
+        // Controller IllegalArgumentException-u tutub formada mesaj göstərir.
+        String email = clientCreateDto.getEmail().trim();
+        if (clientRepository.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("Bu e-poçt ünvanı ilə müştəri artıq mövcuddur.");
+        }
+        clientCreateDto.setEmail(email);
+
         // Yeni ClientCreateDto obyektini Client obyektinə çevirir.
         Client client = modelMapper.map(clientCreateDto, Client.class);
         // Yeni müştəri məlumatını verilənlər bazasına yadda saxlayır.
@@ -57,9 +67,18 @@ public class ClientServiceImpl implements ClientService {
         Optional<Client> optionalClient = clientRepository.findById(id);
         // Əgər müştəri tapılıbsa, məlumatları yeniləyir.
         if (optionalClient.isPresent()) {
+            // başqa müştəridə eyni e-poçt varsa xəta atılır (özü istisna).
+            String email = clientUpDateDto.getEmail().trim();
+            if (clientRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
+                throw new IllegalArgumentException("Bu e-poçt ünvanı ilə müştəri artıq mövcuddur.");
+            }
+            clientUpDateDto.setEmail(email);
+
             Client client = optionalClient.get();
             // ClientUpDateDto obyektinin məlumatlarını mövcud Client obyektinə köçürür.
             modelMapper.map(clientUpDateDto, client);
+            // id həmişə URL-dəki id olaraq qalır (DTO-dan dəyişdirilə bilməsin).
+            client.setId(id);
             // Yenilənmiş məlumatı verilənlər bazasına yadda saxlayır.
             clientRepository.save(client);
             return true;
@@ -79,17 +98,19 @@ public class ClientServiceImpl implements ClientService {
 
     @Override
     public ClientUpDateDto findClientById(Long id) {
-        // ID-yə görə müştərini tapır və yeniləmə forması üçün DTO-ya çevirir. (ELAVE EDILDI: mesaj)
+        // ID-yə görə müştərini tapır və yeniləmə forması üçün DTO-ya çevirir.
+        // EntityNotFoundException (controller-dəki catch ilə uyğun).
         Client client = clientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Müştəri tapılmadı, ID: " + id));
+                .orElseThrow(() -> new EntityNotFoundException("Müştəri tapılmadı, ID: " + id));
         return modelMapper.map(client, ClientUpDateDto.class);
     }
 
     //Axtarış metodu.
     @Override
     public List<ClientDto> searchClients(String keyword) {
-        // Boşluqları silir və axtarış sözünü kiçik hərflərə çevirir ki, axtarış düzgün işləsin.
-        String trimmedKeyword = keyword.trim().toLowerCase();
+        // Boşluqları silir. Kiçik hərfə çevirmə lazım deyil, repository metodu artıq IgnoreCase-dir.
+        // toLowerCase() default locale-dan asılıdır (az/tr: "I" → "ı") və artıqdır.
+        String trimmedKeyword = keyword.trim();
 
         List<Client> clients = clientRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrDescriptionContainingIgnoreCase(trimmedKeyword, trimmedKeyword, trimmedKeyword);
 

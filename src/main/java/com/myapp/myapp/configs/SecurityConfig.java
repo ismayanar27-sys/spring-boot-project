@@ -73,7 +73,7 @@ public class SecurityConfig {
                 // 3: Giriş (Login) Tənzimləmələri
                 .formLogin(form -> form
                         .loginPage("/login") // Custom login səhifəmizin yolu
-                        .defaultSuccessUrl("/admin/products", true) // Login uğurlu olduqda yönləndiriləcək səhifə
+                        .defaultSuccessUrl("/admin/products", true) //Login uğurlu olduqda yönləndiriləcək səhifə
                         .permitAll()
                 )
                 // 4: Çıxış (Logout) Tənzimləmələri

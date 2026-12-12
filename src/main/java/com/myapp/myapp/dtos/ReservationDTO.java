@@ -2,6 +2,7 @@ package com.myapp.myapp.dtos;
 
 import jakarta.validation.constraints.*;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat; // HTML date/time input-larının ISO formatı üçün
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -14,6 +15,8 @@ public class ReservationDTO {
 
     @NotBlank(message = "Email boş qala bilməz.")
     @Email(message = "Düzgün email formatı daxil edin.")
+    // Reservation.email sütunu (length = 254) ilə uyğun limit
+    @Size(max = 254, message = "Email 254 simvoldan çox ola bilməz.")
     private String email;
 
     @NotBlank(message = "Telefon nömrəsi boş qala bilməz.")
@@ -22,12 +25,14 @@ public class ReservationDTO {
     private String phone;
 
     @NotNull(message = "Tarix seçilməlidir.")
-
+    // <input type="date"> ISO formatda (yyyy-MM-dd) göndərir
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate date;
 
     @NotNull(message = "Saat seçilməlidir.")
+    // <input type="time"> ISO formatda (HH:mm) göndərir
+    @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
     private LocalTime time;
-
 
     @NotNull(message = "Nəfər sayı daxil edilməlidir.")
     @Min(value = 1, message = "Nəfər sayı ən azı 1 olmalıdır.")

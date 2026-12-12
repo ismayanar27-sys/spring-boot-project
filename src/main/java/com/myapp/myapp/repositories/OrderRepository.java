@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Collection; // bir neçə statusun cəmi üçün
 import java.util.List;
 import java.util.Optional;
 
@@ -20,12 +21,16 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     //(Statistics üçün): statusa görə sifariş sayını birbaşa bazada hesablayır.
     long countByStatus(OrderStatus status);
+
     @EntityGraph(attributePaths = "orderItems")
     List<Order> findAllByOrderByOrderDateDesc();
 
     // (Statistics üçün): yalnız PAID (ödənilmiş) sifarişlərin
     // ümumi məbləğini bazada cəmləyir. Heç bir PAID sifariş yoxdursa,
-    // SUM() SQL-də NULL qaytarır - COALESCE ilə bunun əvəzinə 0 qaytarılır.
+    // SUM() SQL-də NULL qaytarır - COALESCE ilə bunun əvəzinə 0 qaytarılır
     @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.status = :status")
     BigDecimal sumTotalAmountByStatus(@Param("status") OrderStatus status);
+
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.status IN :statuses")
+    BigDecimal sumTotalAmountByStatusIn(@Param("statuses") Collection<OrderStatus> statuses);
 }

@@ -309,7 +309,8 @@ public class ProductServiceImpl implements ProductService {
         String trimmedKeyword = keyword.trim();
 
         return productRepository
-                .findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
+                .findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrCategoryContainingIgnoreCase(
+                        trimmedKeyword,
                         trimmedKeyword,
                         trimmedKeyword
                 )
@@ -386,7 +387,7 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
-    // ƏLAVƏ EDİLDİ: Cloudinary xətası əsas əməliyyatı pozmasın, yalnız loglanır
+    // Cloudinary xətası əsas əməliyyatı pozmasın, yalnız loglanır
     private void safeDeleteImage(String photoUrl) {
         try {
             cloudinaryService.deleteImage(photoUrl);

@@ -33,9 +33,6 @@ public class OrderServiceImpl implements OrderService {
     private final ModelMapper modelMapper;
     private final EmailService emailService;
 
-    // SİLİNDİ: @Value("${admin.email.recipient:ismayanar27@gmail.com}")
-    // SƏBƏB (S-06): şəxsi e-poçt kodda default olaraq qalmamalıdır.
-    // ADMIN_EMAIL təyin olunmayıbsa tətbiq başlayanda xəta verəcək.
     @Value("${admin.email.recipient}")
     private String adminEmailRecipient;
 
@@ -98,12 +95,12 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    // (S-01): istifadəçi mətnini HTML-ə təhlükəsiz çevirir
+    // istifadəçi mətnini HTML-ə təhlükəsiz çevirir
     private String esc(Object value) {
         return value == null ? "" : HtmlUtils.htmlEscape(String.valueOf(value));
     }
 
-    // (E-01): commit-dən sonra işlət; aktiv transaction yoxdursa dərhal işlət
+    // commit-dən sonra işlət; aktiv transaction yoxdursa dərhal işlət
     private void runAfterCommit(Runnable task) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -120,7 +117,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public List<OrderDto> getAllOrders() {
-        //  (E-06): N+1 olmadan, ən yeni sifariş yuxarıda.
+        // N+1 olmadan, ən yeni sifariş yuxarıda.
         // (OrderRepository-də findAllByOrderByOrderDateDesc() metodu lazımdır)
         return orderRepository.findAllByOrderByOrderDateDesc()
                 .stream()
@@ -210,7 +207,7 @@ public class OrderServiceImpl implements OrderService {
         try {
             String subject = "Sifariş təsdiqi! #" + order.getId();
 
-            // DÜZƏLDİLDİ (S-01): müştəri adı escape olunur
+            // müştəri adı escape olunur
             String body = String.format(
                     "Hörmətli %s,<br><br>"
                             + "Sifarişiniz (%s AZN) uğurla qəbul edildi. "
@@ -252,7 +249,7 @@ public class OrderServiceImpl implements OrderService {
 
             StringBuilder itemsHtml = new StringBuilder();
             for (OrderItem item : order.getOrderItems()) {
-                // (S-01): məhsul adı escape olunur
+                //  məhsul adı escape olunur
                 itemsHtml.append(String.format(
                         "%s x %d (%s AZN)<br>",
                         esc(item.getProductName()),
@@ -263,7 +260,7 @@ public class OrderServiceImpl implements OrderService {
 
             final String subject = "Yeni sifariş: #" + order.getId();
 
-            // (S-01): müştəridən gələn bütün dəyərlər escape olunur
+            // müştəridən gələn bütün dəyərlər escape olunur
             // (itemsHtml artıq escape olunmuş hissələrdən yığılıb, ona görə yenidən escape olunmur)
             final String body = String.format(
                     "<b>Müştəri:</b> %s<br>" +
@@ -358,10 +355,6 @@ public class OrderServiceImpl implements OrderService {
             );
             return mapToDto(order);
         }
-
-        // (S-03): callback yalnız PENDING və ya FAILED sifarişin statusunu dəyişə bilər.
-        // Əvvəl: gecikmiş/təkrar callback DELIVERED və ya CANCELLED sifarişi
-        // yenidən PAID/FAILED edə bilərdi və gəlir hesabatı pozulurdu.
         if (order.getStatus() != OrderStatus.PENDING
                 && order.getStatus() != OrderStatus.FAILED) {
             log.warn(
@@ -400,7 +393,9 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalRevenue() {
-        return orderRepository.sumTotalAmountByStatus(OrderStatus.PAID);
+        // DELIVERED sifariş də ödənilmiş sayılır, yoxsa çatdırılan sifariş gəlirdən silinirdi
+        // nağd sifariş DELIVERED olanda ödəniş alınmış hesab olunur.
+        return orderRepository.sumTotalAmountByStatusIn(
+                List.of(OrderStatus.PAID, OrderStatus.DELIVERED));
     }
-
 }

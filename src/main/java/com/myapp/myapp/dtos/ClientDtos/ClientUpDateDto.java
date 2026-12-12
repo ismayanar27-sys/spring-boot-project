@@ -16,6 +16,9 @@ public class ClientUpDateDto {
     @Size(max = 1000, message = "Təsvir 1000 simvoldan çox ola bilməz.")
     private String description;
 
+    // Client.email sütunu (length = 254) ilə uyğun limit
+    @Size(max = 254, message = "E-poçt 254 simvoldan çox ola bilməz.")
+
     @Size(max = 1000, message = "Məlumat 1000 simvoldan çox ola bilməz.")
     private String information;
 
