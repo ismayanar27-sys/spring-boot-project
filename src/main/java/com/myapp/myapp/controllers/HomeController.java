@@ -38,6 +38,10 @@ public class HomeController {
         long workerCount = productService.countProducts();
         model.addAttribute("workerCount", workerCount); // HTML-də 'workerCount' adı ilə istifadə olunur.
 
+        // ana səhifə menyusu üçün bazadan ilk 6 məhsul (index.html-də ${featuredProducts})
+        model.addAttribute("featuredProducts",
+                productService.getAllProducts().stream().limit(6).toList());
+
         // Rezervasiya forması üçün boş DTO obyektini Modelə əlavə edir.
         if (!model.containsAttribute("reservationDTO")) {
             model.addAttribute("reservationDTO", new ReservationDTO());

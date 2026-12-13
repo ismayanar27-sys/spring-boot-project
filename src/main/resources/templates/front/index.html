@@ -610,6 +610,27 @@
         </div>
 
     </section><!-- /Menu Section -->
+    <!--  bazadan gələn real məhsullar + səbətə əlavə et (hardcode hissəyə toxunulmayıb) -->
+    <div class="container mt-5">
+        <div class="section-title text-center">
+            <h2>Seçilmiş məhsullar</h2>
+        </div>
+        <div class="row gy-5">
+            <div class="col-lg-4 menu-item" th:each="p : ${featuredProducts}">
+                <img th:src="${p.photoUrl}" class="menu-img img-fluid" th:alt="${p.name}">
+                <h4 th:text="${p.name}">Məhsul</h4>
+                <p class="ingredients" th:text="${p.description}">Təsvir</p>
+                <p class="price" th:text="${#numbers.formatDecimal(p.price, 0, 'COMMA', 2, 'POINT')} + ' ₼'">0.00 ₼</p>
+                <button type="button" class="btn btn-warning btn-sm add-to-cart-btn"
+                        th:attr="data-id=${p.id},data-name=${p.name},data-price=${p.price}">
+                    <i class="bi bi-cart-plus"></i> Səbətə əlavə et
+                </button>
+            </div>
+        </div>
+        <div class="text-center mt-5">
+            <a th:href="@{/products}" class="btn-get-started">Bütün menyu və sifariş</a>
+        </div>
+    </div>
 
     <!-- Testimonials Section -->
     <section id="testimonials" class="testimonials section light-background">
@@ -1360,7 +1381,8 @@
 <script th:src="@{/assets/vendor/swiper/swiper-bundle.min.js}"></script>
 
 <script th:src="@{/assets/js/main.js}"></script>
-
+<!-- ortaq səbət -->
+<div th:replace="~{front/fragments/cart :: cart}"></div>
 </body>
 
 </html>
