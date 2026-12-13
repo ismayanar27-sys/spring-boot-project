@@ -23,6 +23,8 @@
 </head>
 <body>
 <div class="container">
+    <!-- ümumi admin naviqasiyası (Dashboard + Logout) -->
+    <div th:replace="~{admin/fragments/nav :: nav}"></div>
     <h1 class="mb-4">Müştərilərin Siyahısı</h1>
     <a th:href="@{/admin/clients/add}" class="btn btn-primary mb-3">Yeni Müştəri Əlavə Et</a>
 
@@ -51,6 +53,7 @@
             <td th:text="${client.description}"></td>
             <td>
                 <div class="btn-group">
+                    <a th:href="@{/admin/clients/{id}(id=${client.id})}" class="btn btn-sm btn-info">Bax</a>
                     <a th:href="@{/admin/clients/edit/{id}(id=${client.id})}" class="btn btn-sm btn-warning">Düzəliş Et</a>
                     <form th:action="@{/admin/clients/delete/{id}(id=${client.id})}" method="post" style="display:inline;">
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>

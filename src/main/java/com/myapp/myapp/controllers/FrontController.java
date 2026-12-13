@@ -38,7 +38,10 @@ public class FrontController {
     // 3. Aşpazlar Səhifəsi (/chefs)
     @GetMapping("/chefs")
     public String showChefsPage() {
-        // Şablon yolu: templates/front/chefs.html
-        return "front/chefs";
+        // SİLİNDİM: return "front/chefs";
+        // SƏBƏB: Chef modulu yoxdur, modelə "chefs" əlavə olunmurdu və səhifə həmişə
+        // "Aşpaz məlumatı tapılmadı" göstərirdi.
+        //  ana səhifədəki aşpazlar bölməsinə yönləndirir
+        return "redirect:/index#chefs";
     }
 }

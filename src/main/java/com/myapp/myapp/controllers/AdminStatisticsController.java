@@ -36,12 +36,18 @@ public class AdminStatisticsController {
         model.addAttribute("clientCount", clientService.countClients());
         model.addAttribute("messageCount", contactService.countMessages());
 
+        //  4 statusun say-ı bir dəfə hesablanır və cəmi onlardan götürülür.
+        long resPending = reservationService.countReservationsByStatus(ReservationStatus.PENDING);
+        long resConfirmed = reservationService.countReservationsByStatus(ReservationStatus.CONFIRMED);
+        long resCancelled = reservationService.countReservationsByStatus(ReservationStatus.CANCELLED);
+        long resCompleted = reservationService.countReservationsByStatus(ReservationStatus.COMPLETED);
+
         // Rezervasiya statusuna görə bölgü
-        model.addAttribute("reservationTotal", reservationService.countReservations());
-        model.addAttribute("reservationPending", reservationService.countReservationsByStatus(ReservationStatus.PENDING));
-        model.addAttribute("reservationConfirmed", reservationService.countReservationsByStatus(ReservationStatus.CONFIRMED));
-        model.addAttribute("reservationCancelled", reservationService.countReservationsByStatus(ReservationStatus.CANCELLED));
-        model.addAttribute("reservationCompleted", reservationService.countReservationsByStatus(ReservationStatus.COMPLETED));
+        model.addAttribute("reservationPending", resPending);
+        model.addAttribute("reservationConfirmed", resConfirmed);
+        model.addAttribute("reservationCancelled", resCancelled);
+        model.addAttribute("reservationCompleted", resCompleted);
+        model.addAttribute("reservationTotal", resPending + resConfirmed + resCancelled + resCompleted);
 
         // Sifariş statusuna görə bölgü
         model.addAttribute("orderTotal", orderService.countOrders());
@@ -51,7 +57,7 @@ public class AdminStatisticsController {
         model.addAttribute("orderDelivered", orderService.countOrdersByStatus(OrderStatus.DELIVERED));
         model.addAttribute("orderCancelled", orderService.countOrdersByStatus(OrderStatus.CANCELLED));
 
-        // Ümumi gəlir (yalnız PAID sifarişlər)
+        // Ümumi gəlir (PAID + DELIVERED sifarişlər)
         model.addAttribute("totalRevenue", orderService.getTotalRevenue());
 
         return "admin/statistics/statistics";

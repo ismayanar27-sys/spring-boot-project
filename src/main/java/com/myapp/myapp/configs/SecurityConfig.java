@@ -73,13 +73,15 @@ public class SecurityConfig {
                 // 3: Giriş (Login) Tənzimləmələri
                 .formLogin(form -> form
                         .loginPage("/login") // Custom login səhifəmizin yolu
-                        .defaultSuccessUrl("/admin/products", true) //Login uğurlu olduqda yönləndiriləcək səhifə
+                        //  dashboard-a yönləndir, əvvəl getmək istədiyi səhifə nəzərə alınsın
+                        .defaultSuccessUrl("/admin", false)
                         .permitAll()
                 )
                 // 4: Çıxış (Logout) Tənzimləmələri
                 .logout(logout -> logout
                         .logoutUrl("/logout")
-                        .logoutSuccessUrl("/") // Çıxış etdikdən sonra ana səhifəyə göndərir
+                        //  login.html-dəki "Sistemdən çıxdınız" mesajı işləsin
+                        .logoutSuccessUrl("/login?logout")
                         .permitAll()
                 );
         return http.build();

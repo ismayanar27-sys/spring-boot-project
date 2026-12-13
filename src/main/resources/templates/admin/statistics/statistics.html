@@ -3,6 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
+    <!--  mobil cihazlarda düzgün görünüş üçün -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Statistika | Restaurant Management System</title>
 
     <link th:href="@{/assets/vendor/bootstrap/css/bootstrap.min.css}" rel="stylesheet">
@@ -12,6 +14,9 @@
 <body class="bg-light">
 
 <div class="container py-5">
+
+    <!--  ümumi admin naviqasiyası (Dashboard + Logout) -->
+    <div th:replace="~{admin/fragments/nav :: nav}"></div>
 
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-5">
@@ -69,9 +74,12 @@
     <!-- Gəlir -->
     <div class="card shadow-sm mb-4 border-success">
         <div class="card-body text-center">
-            <p class="text-muted mb-1">Ümumi Gəlir (yalnız ödənilmiş sifarişlər)</p>
+            <!-- "Ümumi Gəlir (yalnız ödənilmiş sifarişlər)"
+                 getTotalRevenue() PAID + DELIVERED cəmləyir, mətn buna uyğunlaşdırıldı -->
+            <p class="text-muted mb-1">Ümumi Gəlir (ödənilmiş və çatdırılmış sifarişlər)</p>
             <h2 class="fw-bold text-success mb-0">
-                <span th:text="${totalRevenue}">0</span> AZN
+                <!-- DÜZƏLDİLDİ: məbləğ həmişə 2 onluq işarə ilə göstərilir (məs. 125.50) -->
+                <span th:text="${#numbers.formatDecimal(totalRevenue, 0, 'COMMA', 2, 'POINT')}">0.00</span> AZN
             </h2>
         </div>
     </div>
@@ -145,7 +153,9 @@
                             <td class="text-end fw-bold text-muted" th:text="${reservationCancelled}">0</td>
                         </tr>
                         <tr class="border-top">
-                            <td class="fw-bold">Cəmi (aktiv)</td>
+                            <!--"Cəmi (aktiv)"
+                                cədvəldə CANCELLED də göstərildiyi üçün "Cəmi" olmalıdır -->
+                            <td class="fw-bold">Cəmi</td>
                             <td class="text-end fw-bold" th:text="${reservationTotal}">0</td>
                         </tr>
                         </tbody>

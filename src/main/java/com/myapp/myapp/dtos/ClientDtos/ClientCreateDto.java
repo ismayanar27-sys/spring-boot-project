@@ -15,13 +15,12 @@ public class ClientCreateDto {
     @Size(max = 1000, message = "Təsvir 1000 simvoldan çox ola bilməz.")
     private String description; // Müştəri haqqında qısa təsvir
 
-    // Client.email sütunu (length = 254) ilə uyğun limit
-    @Size(max = 254, message = "E-poçt 254 simvoldan çox ola bilməz.")
-
     @Size(max = 1000, message = "Məlumat 1000 simvoldan çox ola bilməz.")
     private String information; // Əlavə məlumat
 
+    // Client.email sütunu (length = 254) ilə uyğun limit
     @NotBlank(message = "E-poçt ünvanı boş qala bilməz.")
     @Email(message = "Düzgün e-poçt formatı daxil edin.")
+    @Size(max = 254, message = "E-poçt 254 simvoldan çox ola bilməz.")
     private String email; // Müştərinin elektron poçt ünvanı
 }
