@@ -396,7 +396,7 @@
                         return response.json()
                             .catch(() => ({}))
                             .then(errBody => {
-                                // ƏLAVƏ EDİLDİ: server validasiya xətalarının (fieldErrors) konkret mesajları göstərilir
+                                // server validasiya xətalarının (fieldErrors) konkret mesajları göstərilir
                                 const fieldMessages = errBody.fieldErrors
                                     ? Object.values(errBody.fieldErrors).join(' ')
                                     : '';

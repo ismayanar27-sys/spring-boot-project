@@ -1,17 +1,18 @@
 package com.myapp.myapp.models;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
- * @Entity - Bu sinfin verilənlər bazasında bir cədvələ qarşılıq gəldiyini Spring Data JPA-ya bildirir.
- * @Table(name = "users") - Baza daxilində yaradılacaq cədvəlin adını xüsusi olaraq "users" təyin edir.
- * @Data - Lombok kitabxanasına məxsusdur. Arxa planda bizim üçün Getter, Setter, toString(),
- *         equals() və hashCode() metodlarını avtomatik olaraq generasiya edir (kodu təmiz saxlayır).
+ * @Entity - Bu sinfin verilənlər bazasında bir cədvələ qarşılıq gəldiyini Spring Data JPA-ya bildirir
+ * @Table(name = "users") - Baza daxilində yaradılacaq cədvəlin adını xüsusi olaraq "users" təyin edir
+ * @Getter / @Setter - Lombok kitabxanasına məxsusdur. Yalnız getter və setter metodlarını generasiya edir
  */
 @Entity
 @Table(name = "users")
-@Data
+@Getter
+@Setter
 public class User {
 
     /**
@@ -34,7 +35,7 @@ public class User {
     /**
      * password - İstifadəçinin şifrəsini saxlayır.
      * nullable = false - Şifrə sahəsi boş qala bilməz.
-     * Qeyd: Bura daxil ediləcək şifrə mütləq BCrypt ilə heşlənmiş (şifrələnmiş) formada olmalıdır.
+     * Bura daxil ediləcək şifrə mütləq BCrypt ilə heşlənmiş (şifrələnmiş) formada olmalıdır.
      */
     @Column(nullable = false)
     private String password;

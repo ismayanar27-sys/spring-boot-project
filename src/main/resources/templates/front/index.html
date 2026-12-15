@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
-    <title>Restoran - Veb Saytınızın Adı</title>
+    <title>Restoran | Bakı</title>
     <meta name="description" content="Restoran Veb Saytı">
     <meta name="keywords" content="restoran, menyu, yemək, sifariş, Thymeleaf">
 
@@ -39,23 +39,9 @@
             <ul>
                 <li><a th:href="@{/index#hero}" class="active">Ana Səhifə<br></a></li>
                 <li><a th:href="@{/index#about}">Haqqımızda</a></li>
-                <li><a th:href="@{/index#menu}">Menyu</a></li>
                 <li><a th:href="@{/index#events}">Tədbirlər</a></li>
                 <li><a th:href="@{/index#chefs}">Aşpazlar</a></li>
                 <li><a th:href="@{/index#gallery}">Qalereya</a></li>
-                <li class="dropdown"><a href="#"><span>Açılan Menyu</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
-                    <ul>
-                        <li><a href="#">Menyu 1</a></li>
-                        <li class="dropdown"><a href="#"><span>Dərin Açılan Menyu</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
-                            <ul>
-                                <li><a href="#">Menyu 1</a></li>
-                                <li><a href="#">Menyu 2</a></li>
-                                <li><a href="#">Menyu 3</a></li>
-                            </ul>
-                        </li>
-                        <li><a href="#">Menyu 2</a></li>
-                        <li><a href="#">Menyu 3</a></li>
-                    </ul>
                 </li>
                 <li><a th:href="@{/index#contact}">Əlaqə</a></li>
             </ul>
