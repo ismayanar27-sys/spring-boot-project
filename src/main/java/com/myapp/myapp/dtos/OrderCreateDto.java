@@ -1,9 +1,12 @@
 package com.myapp.myapp.dtos;
 
+import com.myapp.myapp.models.DeliveryType; // ƏLAVƏ EDİLDİ
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue; // ƏLAVƏ EDİLDİ
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull; // ƏLAVƏ EDİLDİ
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -41,4 +44,24 @@ public class OrderCreateDto {
             message = "Yanlış ödəniş üsulu.")
     private String paymentMethod;
 
+    // qəbul üsulu (DELIVERY / PICKUP).
+    // Frontend "DELIVERY" və ya "PICKUP" göndərir, yanlış dəyər 400 xətası verir.
+    @NotNull(message = "Qəbul üsulu seçilməlidir.")
+    private DeliveryType deliveryType;
+
+    // çatdırılma ünvanı (yalnız DELIVERY üçün məcburidir, aşağıdakı @AssertTrue yoxlayır)
+    @Size(max = 300, message = "Ünvan 300 simvoldan çox ola bilməz.")
+    private String deliveryAddress;
+
+    //  müştərinin qeydi (istəyə bağlı)
+    @Size(max = 500, message = "Qeyd 500 simvoldan çox ola bilməz.")
+    private String note;
+
+    // çatdırılma seçilibsə ünvan boş ola bilməz.
+    // deliveryType null olarsa bu yoxlama keçir, onu yuxarıdakı @NotNull tutur.
+    @AssertTrue(message = "Çatdırılma üçün ünvan daxil edilməlidir.")
+    public boolean isDeliveryAddressProvided() {
+        return deliveryType != DeliveryType.DELIVERY
+                || (deliveryAddress != null && !deliveryAddress.isBlank());
+    }
 }

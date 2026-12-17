@@ -3,6 +3,7 @@ package com.myapp.myapp.services.impl;
 import com.myapp.myapp.dtos.OrderCreateDto;
 import com.myapp.myapp.dtos.OrderDto;
 import com.myapp.myapp.dtos.OrderItemDto;
+import com.myapp.myapp.models.DeliveryType; // ƏLAVƏ EDİLDİ
 import com.myapp.myapp.models.Order;
 import com.myapp.myapp.models.OrderItem;
 import com.myapp.myapp.models.OrderStatus;
@@ -13,8 +14,9 @@ import com.myapp.myapp.services.EmailService;
 import com.myapp.myapp.services.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
-import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Value; // admin e-poçtu üçün
+// SİLİNDİ: import org.modelmapper.ModelMapper;
+// SƏBƏB: mapToDto artıq əl ilə yazılıb, bu sinifdə ModelMapper istifadə olunmur
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -30,7 +32,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
-    private final ModelMapper modelMapper;
+    // SİLİNDİ: private final ModelMapper modelMapper;
     private final EmailService emailService;
 
     @Value("${admin.email.recipient}")
@@ -39,32 +41,63 @@ public class OrderServiceImpl implements OrderService {
     public OrderServiceImpl(
             OrderRepository orderRepository,
             ProductRepository productRepository,
-            ModelMapper modelMapper,
+            // SİLİNDİ: ModelMapper modelMapper,
             EmailService emailService
     ) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
-        this.modelMapper = modelMapper;
+        // SİLİNDİ: this.modelMapper = modelMapper;
         this.emailService = emailService;
     }
 
     /**
-     * Order obyektini OrderDto-ya çevirir.
-     *
-     * Order.status enum tipindədir,
-     * OrderDto.status isə String tipindədir.
-     * Buna görə statusun Azərbaycanca label dəyərini ayrıca təyin edirik.
+     * Order obyektini OrderDto-ya çevirir
+     * Order.status enum tipindədir
+     * OrderDto.status isə String tipindədir
+     * Buna görə statusun Azərbaycanca label dəyərini ayrıca təyin edirik
      */
+    // SİLİNDİ: OrderDto dto = modelMapper.map(order, OrderDto.class);
+    // SƏBƏB: OrderItem-də həm öz price/productName, həm də product.price/product.name var.
+    // ModelMapper OrderItemDto-dakı price və productName üçün hansını seçəcəyini bilmirdi
+    // (ConfigurationException) və createOrder sifariş yaratmırdı.
+    // DÜZƏLDİLDİ: çevirmə əl ilə aparılır.
     private OrderDto mapToDto(Order order) {
-        OrderDto dto = modelMapper.map(order, OrderDto.class);
+        OrderDto dto = new OrderDto();
+
+        dto.setId(order.getId());
+        dto.setCustomerName(order.getCustomerName());
+        dto.setCustomerEmail(order.getCustomerEmail());
+        dto.setCustomerPhone(order.getCustomerPhone());
+        dto.setTotalAmount(order.getTotalAmount());
+        dto.setOrderDate(order.getOrderDate());
+        dto.setPaymentMethod(order.getPaymentMethod());
 
         if (order.getStatus() != null) {
             dto.setStatus(order.getStatus().getLabel());
         }
 
+        // çatdırılma / götürmə məlumatı (enum əvəzinə Azərbaycanca label)
+        if (order.getDeliveryType() != null) {
+            dto.setDeliveryType(order.getDeliveryType().getLabel());
+        }
+        dto.setDeliveryAddress(order.getDeliveryAddress());
+        dto.setNote(order.getNote());
+
+        // sifariş məhsulları. price və productName sifariş anındakı snapshot-dır
+        // (məhsulun sonradan dəyişən cari qiyməti/adı yox)
+        dto.setOrderItems(
+                order.getOrderItems().stream().map(item -> {
+                    OrderItemDto itemDto = new OrderItemDto();
+                    itemDto.setProductId(item.getProduct() != null ? item.getProduct().getId() : null);
+                    itemDto.setProductName(item.getProductName());
+                    itemDto.setQuantity(item.getQuantity());
+                    itemDto.setPrice(item.getPrice());
+                    return itemDto;
+                }).toList()
+        );
+
         return dto;
     }
-
     /**
      * String status dəyərini OrderStatus enum-una çevirir.
      * Həm Azərbaycanca label qəbul edir:
@@ -117,8 +150,6 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public List<OrderDto> getAllOrders() {
-        // N+1 olmadan, ən yeni sifariş yuxarıda.
-        // (OrderRepository-də findAllByOrderByOrderDateDesc() metodu lazımdır)
         return orderRepository.findAllByOrderByOrderDateDesc()
                 .stream()
                 .map(this::mapToDto)
@@ -151,6 +182,25 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.PENDING);
         order.setPaymentMethod(orderCreateDto.getPaymentMethod());
 
+        //  qəbul üsulu (çatdırılma / götürmə), ünvan və qeyd
+        DeliveryType deliveryType = orderCreateDto.getDeliveryType();
+        order.setDeliveryType(deliveryType);
+
+        if (deliveryType == DeliveryType.DELIVERY) {
+            // DTO-dakı @AssertTrue onsuz da yoxlayır, bu servis səviyyəsində ikinci qoruyucudur
+            String address = orderCreateDto.getDeliveryAddress();
+            if (address == null || address.isBlank()) {
+                throw new IllegalArgumentException("Çatdırılma üçün ünvan daxil edilməlidir.");
+            }
+            order.setDeliveryAddress(address.trim());
+        } else {
+            // götürmədə ünvan saxlanmır
+            order.setDeliveryAddress(null);
+        }
+
+        String note = orderCreateDto.getNote();
+        order.setNote(note == null || note.isBlank() ? null : note.trim());
+
         BigDecimal totalAmount = BigDecimal.ZERO;
 
         for (OrderItemDto itemDto : orderCreateDto.getOrderItems()) {
@@ -161,33 +211,24 @@ public class OrderServiceImpl implements OrderService {
                                     "Məhsul tapılmadı, ID: "
                                             + itemDto.getProductId()
                             ));
-
-
             OrderItem orderItem = new OrderItem();
-
             orderItem.setProduct(product);
-
             // Sifariş zamanı məhsulun adını snapshot kimi saxlayır
             orderItem.setProductName(product.getName());
 
             orderItem.setQuantity(itemDto.getQuantity());
             orderItem.setPrice(product.getPrice());
 
-            // Order ilə OrderItem arasındakı əlaqəni düzgün qurur
             order.addOrderItem(orderItem);
 
             BigDecimal itemTotal = product.getPrice()
                     .multiply(
                             BigDecimal.valueOf(itemDto.getQuantity())
                     );
-
             totalAmount = totalAmount.add(itemTotal);
         }
-
         order.setTotalAmount(totalAmount);
-
         Order savedOrder = orderRepository.save(order);
-
         runAfterCommit(() -> {
             sendOrderConfirmationEmail(savedOrder);
             // admin bildiriş alır
@@ -196,7 +237,6 @@ public class OrderServiceImpl implements OrderService {
 
         return mapToDto(savedOrder);
     }
-
     /**
      * Sifariş təsdiqi ilə bağlı e-poçt göndərir
      * E-poçt göndərilməsə belə
@@ -207,15 +247,25 @@ public class OrderServiceImpl implements OrderService {
         try {
             String subject = "Sifariş təsdiqi! #" + order.getId();
 
+            // ƏLAVƏ EDİLDİ: müştəri qəbul üsulunu və ünvanı e-poçtda görür
+            String deliveryLabel = order.getDeliveryType() == null
+                    ? "" : order.getDeliveryType().getLabel();
+            String addressLine = (order.getDeliveryAddress() == null || order.getDeliveryAddress().isBlank())
+                    ? "" : "<b>Ünvan:</b> " + esc(order.getDeliveryAddress()) + "<br>";
+
             // müştəri adı escape olunur
             String body = String.format(
                     "Hörmətli %s,<br><br>"
                             + "Sifarişiniz (%s AZN) uğurla qəbul edildi. "
                             + "Tezliklə sizinlə əlaqə saxlayacağıq.<br><br>"
+                            + "<b>Qəbul üsulu:</b> %s<br>"   // ƏLAVƏ EDİLDİ
+                            + "%s"                           // ƏLAVƏ EDİLDİ (ünvan sətri, yalnız çatdırılmada)
                             + "Sifariş ID: %d",
 
                     esc(order.getCustomerName()),
                     esc(order.getTotalAmount()),
+                    esc(deliveryLabel),
+                    addressLine,
                     order.getId()
             );
 
@@ -262,10 +312,14 @@ public class OrderServiceImpl implements OrderService {
 
             // müştəridən gələn bütün dəyərlər escape olunur
             // (itemsHtml artıq escape olunmuş hissələrdən yığılıb, ona görə yenidən escape olunmur)
+            // DÜZƏLDİLDİ: qəbul üsulu, ünvan və qeyd admin e-poçtuna əlavə olundu
             final String body = String.format(
                     "<b>Müştəri:</b> %s<br>" +
                             "<b>Telefon:</b> %s<br>" +
                             "<b>E-poçt:</b> %s<br>" +
+                            "<b>Qəbul üsulu:</b> %s<br>" +   // ƏLAVƏ EDİLDİ
+                            "<b>Ünvan:</b> %s<br>" +          // ƏLAVƏ EDİLDİ
+                            "<b>Qeyd:</b> %s<br>" +           // ƏLAVƏ EDİLDİ
                             "<b>Ödəniş üsulu:</b> %s<br>" +
                             "<b>Ümumi məbləğ:</b> %s AZN<br><br>" +
                             "<h3>Məhsullar:</h3>%s",
@@ -273,6 +327,9 @@ public class OrderServiceImpl implements OrderService {
                     esc(order.getCustomerName()),
                     esc(order.getCustomerPhone()),
                     esc(order.getCustomerEmail()),
+                    esc(order.getDeliveryType() == null ? null : order.getDeliveryType().getLabel()),
+                    esc(order.getDeliveryAddress()),
+                    esc(order.getNote()).replace("\r", "").replace("\n", "<br>"),
                     esc(order.getPaymentMethod()),
                     esc(order.getTotalAmount()),
                     itemsHtml
@@ -375,7 +432,6 @@ public class OrderServiceImpl implements OrderService {
                 transactionId,
                 savedOrder.getStatus()
         );
-
         return mapToDto(savedOrder);
     }
 
@@ -393,7 +449,6 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalRevenue() {
-        // DELIVERED sifariş də ödənilmiş sayılır, yoxsa çatdırılan sifariş gəlirdən silinirdi
         // nağd sifariş DELIVERED olanda ödəniş alınmış hesab olunur.
         return orderRepository.sumTotalAmountByStatusIn(
                 List.of(OrderStatus.PAID, OrderStatus.DELIVERED));

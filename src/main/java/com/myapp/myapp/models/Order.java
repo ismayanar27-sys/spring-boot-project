@@ -65,6 +65,19 @@ public class Order {
     @Column(unique = true)
     private String transactionId;
 
+    // qəbul üsulu (çatdırılma / götürmə).
+    // nullable qalır ki, bu sütun olmadan yaranmış köhnə sifarişlər pozulmasın.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private DeliveryType deliveryType;
+
+    // çatdırılma ünvanı (götürmədə null)
+    @Column(length = 300)
+    private String deliveryAddress;
+
+    // müştərinin qeydi (istəyə bağlı)
+    @Column(length = 500)
+    private String note;
 
     @OneToMany(
             mappedBy = "order",

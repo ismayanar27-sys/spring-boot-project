@@ -27,6 +27,17 @@ public class OrderDto {
     private LocalDateTime orderDate;
 
     private String paymentMethod;
+
+    // qəbul üsulu (DeliveryType enum-u Azərbaycanca label kimi qaytarılır)
+    private String deliveryType;
+
+    // çatdırılma ünvanı (götürmədə null)
+    private String deliveryAddress;
+
+    // müştərinin qeydi
+    private String note;
+
     // null əvəzinə boş siyahı (NPE riskini aradan qaldırır)
     private List<OrderItemDto> orderItems = new ArrayList<>();
+
 }

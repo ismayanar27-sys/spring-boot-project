@@ -58,10 +58,36 @@
                         <label class="form-label">Telefon</label>
                         <input type="tel" id="customerPhone" class="form-control" placeholder="+994 XX XXX XX XX" autocomplete="tel" maxlength="30" required>
                     </div>
+
+                    <!-- qəbul üsulu (çatdırılma / götürmə) -->
+                    <div class="mb-2">
+                        <label class="form-label">Qəbul üsulu</label>
+                        <select id="deliveryType" class="form-select" required>
+                            <option value="DELIVERY" selected>Çatdırılma</option>
+                            <option value="PICKUP">Özüm götürəcəyəm (pickup)</option>
+                        </select>
+                    </div>
+
+                    <!-- ünvan (yalnız çatdırılmada görünür və məcburidir) -->
+                    <div class="mb-2" id="deliveryAddressGroup">
+                        <label class="form-label">Çatdırılma ünvanı</label>
+                        <textarea id="deliveryAddress" class="form-control" rows="2" maxlength="300"
+                                  placeholder="Rayon, küçə, bina, mənzil"></textarea>
+                    </div>
+
+                    <!-- qeyd (istəyə bağlı) -->
+                    <div class="mb-2">
+                        <label class="form-label">Qeyd (istəyə bağlı)</label>
+                        <textarea id="orderNote" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label">Ödəniş üsulu</label>
                         <select id="paymentMethod" class="form-select" required>
-                            <option value="Nağd (çatdırılma zamanı)" selected>Nağd (çatdırılma zamanı)</option>
+                            <!-- DÜZƏLDİLDİ: yalnız görünən mətn dəyişdi (pickup də var). value DTO regex-i ilə eynidir -->
+                            <option value="Nağd (çatdırılma zamanı)" selected>Nağd (qəbul zamanı)</option>
+                            <!-- ƏLAVƏ EDİLDİ: menu.html-də olan kart seçimi -->
+                            <option value="Kart (onlayn)">Kart (onlayn)</option>
                         </select>
                     </div>
                     <button type="submit" class="btn btn-success w-100" id="checkoutSubmitBtn">Sifarişi Təsdiqlə</button>
@@ -202,11 +228,23 @@
             // Başqa tabda səbət dəyişəndə sinxronlaşdır
             window.addEventListener('storage', e => { if (e.key === CART_STORAGE_KEY) renderCart(); });
 
+            // "pickup" seçiləndə ünvan sahəsi gizlənir və məcburi olmur
+            const deliveryTypeEl = document.getElementById('deliveryType');
+            const addressGroup = document.getElementById('deliveryAddressGroup');
+            const addressEl = document.getElementById('deliveryAddress');
+
+            function toggleAddress() {
+                const isDelivery = deliveryTypeEl.value === 'DELIVERY';
+                addressGroup.classList.toggle('d-none', !isDelivery);
+                addressEl.required = isDelivery;
+            }
+            deliveryTypeEl.addEventListener('change', toggleAddress);
+            toggleAddress();
+
             document.getElementById('checkoutForm').addEventListener('submit', function (e) {
                 e.preventDefault();
                 const alertBox = document.getElementById('cartFormAlert');
                 alertBox.classList.add('d-none');
-
                 const cart = getCart();
                 if (cart.length === 0) return;
 
@@ -219,6 +257,10 @@
                     customerEmail: document.getElementById('customerEmail').value.trim(),
                     customerPhone: document.getElementById('customerPhone').value.trim(),
                     paymentMethod: document.getElementById('paymentMethod').value,
+                    // qəbul üsulu, ünvan (yalnız çatdırılmada) və qeyd
+                    deliveryType: deliveryTypeEl.value,
+                    deliveryAddress: deliveryTypeEl.value === 'DELIVERY' ? addressEl.value.trim() : null,
+                    note: document.getElementById('orderNote').value.trim() || null,
                     orderItems: cart.map(item => ({productId: item.productId, quantity: item.quantity}))
                 };
 
@@ -249,7 +291,6 @@
                         submitBtn.textContent = 'Sifarişi Təsdiqlə';
                     });
             });
-
             renderCart();
         })();
     </script>
