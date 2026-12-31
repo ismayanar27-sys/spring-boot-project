@@ -1,12 +1,11 @@
 package com.myapp.myapp.dtos;
-
-import com.myapp.myapp.models.DeliveryType; // ƏLAVƏ EDİLDİ
+import com.myapp.myapp.models.DeliveryType;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue; // ƏLAVƏ EDİLDİ
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull; // ƏLAVƏ EDİLDİ
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -39,8 +38,10 @@ public class OrderCreateDto {
     private List<OrderItemDto> orderItems;
 
     @NotBlank(message = "Ödəniş üsulu seçilməlidir.")
-    // yalnız menu.html-dəki real ödəniş üsulları qəbul olunur
-    @Pattern(regexp = "^(Nağd \\(çatdırılma zamanı\\)|Kart \\(onlayn\\))$",
+    // @Pattern(regexp = "^(Nağd \\(çatdırılma zamanı\\)|Kart \\(onlayn\\))$",
+    //         message = "Yanlış ödəniş üsulu.")
+    //  onlayn əvəzinə POS qəbul olunur (value cart.html ilə eynidir)
+    @Pattern(regexp = "^(Nağd \\(çatdırılma zamanı\\)|Kart \\(POS\\))$",
             message = "Yanlış ödəniş üsulu.")
     private String paymentMethod;
 

@@ -75,7 +75,6 @@
                                   placeholder="Rayon, küçə, bina, mənzil"></textarea>
                     </div>
 
-                    <!-- qeyd (istəyə bağlı) -->
                     <div class="mb-2">
                         <label class="form-label">Qeyd (istəyə bağlı)</label>
                         <textarea id="orderNote" class="form-control" rows="2" maxlength="500"></textarea>
@@ -84,10 +83,12 @@
                     <div class="mb-3">
                         <label class="form-label">Ödəniş üsulu</label>
                         <select id="paymentMethod" class="form-select" required>
-                            <!-- DÜZƏLDİLDİ: yalnız görünən mətn dəyişdi (pickup də var). value DTO regex-i ilə eynidir -->
                             <option value="Nağd (çatdırılma zamanı)" selected>Nağd (qəbul zamanı)</option>
-                            <!-- ƏLAVƏ EDİLDİ: menu.html-də olan kart seçimi -->
+                            <!-- kuryer və ya kassa POS terminalı ilə qəbul edir -->
+                            <option value="Kart (POS)">Kart (qəbul zamanı, POS terminal)</option>
+                            <!--/* onlayn ödəniş
                             <option value="Kart (onlayn)">Kart (onlayn)</option>
+                            */-->
                         </select>
                     </div>
                     <button type="submit" class="btn btn-success w-100" id="checkoutSubmitBtn">Sifarişi Təsdiqlə</button>
